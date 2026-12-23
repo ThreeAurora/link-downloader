@@ -4,6 +4,7 @@
 
 - 在「设置 → 下载」新增「重名时自动重命名」开关，默认开启。视频、音频和图片重名时依次另存为 `_1`、`_2`，保留原文件。
 - 新增 `标题_作者` 和 `作者_标题` 两种文件名格式。文件名最多 200 个字符（含编号和扩展名），优先保留作者名，按 Windows 10 的路径长度限制自动缩短标题。
+- [安装 X 油猴脚本](https://raw.githubusercontent.com/ThreeAurora/link-downloader/main/userscripts/x-to-link-downloader.user.js)。打开电脑版（可缩到托盘），按住 Alt 左键点击 X 帖子，链接会加入解析列表，右下角显示蓝色提示。下载由你手动选择。
 - 窗口标题、程序文件和快捷方式加上 `by简单魔改版`。
 
 <details>

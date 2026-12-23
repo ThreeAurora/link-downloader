@@ -1396,6 +1396,8 @@ def run(instance=None):
     proc_job.free_children()                # 打开的播放器等不用我们的 DLL
     win = MainWindow(instance)
     win._guard_exit = True
+    from . import x_posts
+    receiver = x_posts.start(win)
     app.commitDataRequest.connect(lambda _session: win._shutdown())
     app.aboutToQuit.connect(win._shutdown)
     win.show()
@@ -1404,7 +1406,13 @@ def run(instance=None):
         activation_timer.timeout.connect(
             lambda: win._show_from_tray() if instance.activation_requested() else None)
         activation_timer.start(150)
-    sys.exit(app.exec())
+    try:
+        code = app.exec()
+    finally:
+        if receiver is not None:
+            receiver.shutdown()
+            receiver.server_close()
+    sys.exit(code)
 
 
 # 原先可从 gui 导入的名字保持不变。
