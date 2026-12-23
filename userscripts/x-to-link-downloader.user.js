@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         X 帖子发送到链接解析下载器
 // @namespace    https://github.com/ThreeAurora/link-downloader
-// @version      1.0.1
+// @version      1.0.2
 // @updateURL    https://raw.githubusercontent.com/ThreeAurora/link-downloader/main/userscripts/x-to-link-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/ThreeAurora/link-downloader/main/userscripts/x-to-link-downloader.user.js
 // @description  Alt + 左键点击 X 帖子，将链接加入本机链接解析下载器的解析列表，下载由你手动选择。
@@ -26,7 +26,7 @@
     let toast;
     let hideTimer;
 
-    function notify(message) {
+    function notify(message, kind = 'info') {
         if (!toast || !toast.isConnected) {
             toast = document.createElement('div');
             toast.setAttribute('role', 'status');
@@ -34,11 +34,12 @@
             toast.style.cssText = [
                 'position:fixed', 'right:20px', 'bottom:24px', 'z-index:2147483647',
                 'max-width:calc(100vw - 40px)', 'box-sizing:border-box', 'padding:12px 18px',
-                'font:500 15px/1.5 system-ui,sans-serif', 'color:white', 'background:#1264ce',
+                'font:500 15px/1.5 system-ui,sans-serif', 'color:white',
                 'border-radius:12px', 'box-shadow:0 5px 24px #0003', 'pointer-events:none',
             ].join(';');
             document.documentElement.append(toast);
         }
+        toast.style.backgroundColor = kind === 'error' ? '#c62828' : '#1264ce';
         toast.textContent = message;
         clearTimeout(hideTimer);
         hideTimer = setTimeout(() => toast.remove(), 2600);
@@ -95,14 +96,19 @@
             }
         }
         if (direct) return direct;
+        // 有些时间链接用普通文字代替 time。只接受正文和引用区以外唯一的帖子地址。
+        const permalinks = new Set();
         for (const anchor of article.querySelectorAll('a[href*="/status/"]')) {
             if (anchor.closest(articleSelector) !== article) continue;
             const nested = anchor.closest('div[role="link"]');
             if (nested && article.contains(nested) && !nested.contains(target)) continue;
-            if (!/\/(?:photo|video|analytics)(?:\/|$)/.test(anchor.pathname)) continue;
+            if (anchor.closest('[data-testid="tweetText"], [data-testid="card.wrapper"]')) continue;
             const url = postUrl(anchor.href);
-            if (url) return url;
+            if (!url) continue;
+            if (/\/(?:photo|video|analytics)(?:\/|$)/.test(anchor.pathname)) return url;
+            if (/\/status\/\d+\/?$/.test(anchor.pathname)) permalinks.add(url);
         }
+        if (permalinks.size === 1) return permalinks.values().next().value;
         // 详情主帖的发布时间有时是纯文本。此时用地址栏，避免把其他回复当作主帖。
         const current = postUrl(location.href);
         const column = article.closest('[data-testid="primaryColumn"]') || article.closest('main');
@@ -115,11 +121,11 @@
     function send(url) {
         if (pending.has(url)) return;
         pending.add(url);
-        const finish = message => {
+        const finish = (message, kind) => {
             pending.delete(url);
-            notify(message);
+            notify(message, kind);
         };
-        const unavailable = () => finish('连接失败，请先打开链接解析下载器');
+        const unavailable = () => finish('连接失败，请先打开链接解析下载器', 'error');
         try {
             GM_xmlhttpRequest({
                 method: 'POST',
@@ -134,12 +140,12 @@
                     } else if (response.status === 200 && response.responseText === 'duplicate') {
                         finish('帖子已在解析列表中');
                     } else {
-                        finish('下载器未确认接收，请重试');
+                        finish('下载器未确认接收，请重试', 'error');
                     }
                 },
                 onerror: unavailable,
                 onabort: unavailable,
-                ontimeout: () => finish('下载器响应超时，请检查解析列表'),
+                ontimeout: () => finish('下载器响应超时，请检查解析列表', 'error'),
             });
         } catch {
             unavailable();
@@ -156,6 +162,6 @@
         event.preventDefault();
         event.stopImmediatePropagation();
         if (url) send(url);
-        else notify('未识别到帖子链接，请 Alt 点击发布时间');
+        else notify('未识别到帖子链接，请 Alt 点击发布时间', 'error');
     }, true);
 })();
