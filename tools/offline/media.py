@@ -1042,9 +1042,9 @@ class SameNameTest(unittest.TestCase):
                     self.assertEqual([os.path.basename(t.filepath) for t in tasks], ['同名 [120p].mp4', '同名 [120p]_1.mp4'])
 
     def test_filename_templates_and_numbering(self):
-        title, author = '长' * 90, '作' * 35
-        for template, stem in [('title_uploader', title[:80] + '_' + author[:30]),
-                               ('uploader_title_underscore', author[:30] + '_' + title[:80])]:
+        title, author = 'T' * 90, 'A' * 35
+        for template, stem in [('title_uploader', title + '_' + author),
+                               ('uploader_title_underscore', author + '_' + title)]:
             with self.subTest(template=template):
                 self.settings.filename_template = template
                 for suffix in ('', '_1'):
@@ -1063,6 +1063,36 @@ class SameNameTest(unittest.TestCase):
         task.video.info['uploader'] = '作者'
         self.manager._download(task)
         self.assertEqual(os.path.basename(task.filepath), '作者 - 同名 (2).mp4')
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows 文件名长度按 UTF-16 计算')
+    def test_long_names_keep_author_and_fit_group(self):
+        from pathlib import Path
+        author = '长_作者' * 10 + '😀'
+        title = '题😀' * 200
+        self.data['/1.srt'] = b'1\n00:00:00,000 --> 00:00:00,500\nTest\n'
+        for template in ('title_uploader', 'uploader_title_underscore', 'uploader_title'):
+            self.settings.filename_template = template
+            for suffix in ('', '_1', '_2'):
+                with self.subTest(template=template, suffix=suffix):
+                    task = self.task(1, title)
+                    task.video.info.update(uploader=author, subtitles={
+                        'zh': [{'url': task.video.url.replace('1.mp4', '1.srt'), 'ext': 'srt'}]})
+                    self.manager._download(task)
+                    self.assertEqual(task.status, core.DONE, task.error_raw)
+                    path = Path(task.filepath)
+                    sub = path.with_suffix('.zh.srt')
+                    self.assertEqual(sub.read_bytes(), self.data['/1.srt'])
+                    limit = min(200, 259 - len(str(sub.parent).encode('utf-16-le')) // 2 - 1)
+                    self.assertIn(len(sub.name.encode('utf-16-le')) // 2, (limit - 1, limit))
+                    self.assertLessEqual(len(str(sub).encode('utf-16-le')) // 2, 259)
+                    stem = path.stem.removesuffix(suffix)
+                    self.assertTrue(path.stem.endswith(suffix))
+                    if template == 'title_uploader':
+                        self.assertTrue(stem.endswith('_' + author))
+                    else:
+                        self.assertTrue(stem.startswith(author + (' - ' if template == 'uploader_title' else '_')))
+                    self.assertEqual(path.read_bytes(), self.data['/1.mp4'])
+            self.assertFalse(list(self.dest.glob('.vd-*')))
 
     def test_gallery_rename_and_resume(self):
         self.settings.filename_template = 'title_uploader'

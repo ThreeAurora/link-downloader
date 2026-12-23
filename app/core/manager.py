@@ -451,7 +451,10 @@ class DownloadManager:
             task.extras, task.attachments, task.subs_embedded = [], {}, False
             task._frag.next_round()      # 上一轮一直下不下来的分片，这一轮再不行就跳过（见 fragfix.py）
             try:
-                with core.new_ydl(self._build_opts(task, logger)) as ydl:
+                opts = self._build_opts(task, logger)
+                with core.new_ydl(opts) as ydl:
+                    if hasattr(ydl, 'get_output_path'):
+                        task.files.set_template(ydl, opts['outtmpl']['default'], info)
                     extract = task.option.convert == 'm4a'
                     task._expected_name = ydl.prepare_filename({**info, 'ext': 'm4a'} if extract else info)
                     first_name = first_name or task._expected_name
@@ -630,13 +633,21 @@ class DownloadManager:
         t0 = time.monotonic()
         try:
             with core.new_ydl(core.base_options(s, logger)) as ydl:
-                paths, target = core.gallery_paths(ydl, info, task.video.title, self._outtmpl(task, s), jobs)
+                template = self._outtmpl(task, s)
+                task.files.set_template(ydl, template, info)
+                paths, target = core.gallery_paths(ydl, info, task.video.title, template, jobs, task.files.margins)
                 task._expected_name = target
-                ydl.vd_gallery_files = True
+                # 单张按模板分配标题空间，图集子文件始终保留末尾的序号。
+                margins = task.files.margins
+                if target != paths[0]:
+                    index = os.path.splitext(paths[0])[0].rsplit('_', 1)[-1]
+                    margins = (0, len(index) + 1)
+                ydl.vd_gallery_margins = margins
+                ydl.vd_gallery_auto_rename = auto_rename
                 for job, path in zip(jobs, paths):
                     have = task.files.gallery_file(path)
                     if not have and not task.overwrite:
-                        existing = core.existing_variant(path, video=job[4])
+                        existing = core.existing_variant(path, video=job[4], margins=margins)
                         # 旧任务只记录了落盘路径和签名，没有请求路径到成品的映射。
                         if existing and (not auto_rename or task.files.output(existing, 'image', existing=True)):
                             have = existing
@@ -675,8 +686,7 @@ class DownloadManager:
 
                 def one(job, path):
                     _i, urls, headers, _ext, _live = job
-                    _n, final = core.fetch_file(ydl, urls, headers, path, on_bytes, lambda: bool(task._stop),
-                                                auto_rename=auto_rename)
+                    _n, final = core.fetch_file(ydl, urls, headers, path, on_bytes, lambda: bool(task._stop))
                     with lock:
                         got['done'] += 1
                         record(job, final)
@@ -1046,9 +1056,9 @@ class DownloadManager:
         task.subs_embedded = True
         self.log('info', f'[任务{task.id}] 字幕已放进视频文件：{"、".join(core.sub_name(x, x in autos) for x, _ in files)}')
 
-    def _publish_audio(self, source, target):
+    def _publish_audio(self, source, target, margins):
         from ..task_files import publish_file
-        return publish_file(source, target, self.get_settings().auto_rename)
+        return publish_file(source, target, self.get_settings().auto_rename, margins)
 
     def _extract_audio(self, task, source):
         from ..ffmpeg_runner import run_ffmpeg
@@ -1072,7 +1082,7 @@ class DownloadManager:
             task.files.remember(temp)
         if task._stop:
             raise InterruptedError()
-        return self._publish_audio(temp, task._expected_name)
+        return self._publish_audio(temp, task._expected_name, task.files.margins)
 
     def _make_gif(self, task):
         """X 的动图：把下载下来的 MP4 转成 GIF，转好后删掉 MP4（想要 MP4 的可以选「MP4 视频」）"""

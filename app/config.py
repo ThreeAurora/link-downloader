@@ -174,12 +174,12 @@ except OSError:
     pass
 
 FILENAME_TEMPLATES = {
-    'title_quality': ('标题 [清晰度]', '%(title).80s [{quality}].%(ext)s'),
-    'title': ('标题', '%(title).100s.%(ext)s'),
-    'title_id': ('标题 [视频ID]', '%(title).80s [%(id)s].%(ext)s'),
-    'uploader_title': ('作者 - 标题', '%(uploader).30s - %(title).80s.%(ext)s'),
-    'title_uploader': ('标题_作者', '%(title).80s_%(uploader,channel,creator|未知作者).30s.%(ext)s'),
-    'uploader_title_underscore': ('作者_标题', '%(uploader,channel,creator|未知作者).30s_%(title).80s.%(ext)s'),
+    'title_quality': ('标题 [清晰度]', '%(title)s [{quality}].%(ext)s'),
+    'title': ('标题', '%(title)s.%(ext)s'),
+    'title_id': ('标题 [视频ID]', '%(title)s [%(id)s].%(ext)s'),
+    'uploader_title': ('作者 - 标题', '%(uploader,channel,creator|未知作者)s - %(title)s.%(ext)s'),
+    'title_uploader': ('标题_作者', '%(title)s_%(uploader,channel,creator|未知作者)s.%(ext)s'),
+    'uploader_title_underscore': ('作者_标题', '%(uploader,channel,creator|未知作者)s_%(title)s.%(ext)s'),
 }
 
 CODEC_PREFERENCES = {

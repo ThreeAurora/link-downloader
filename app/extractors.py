@@ -879,7 +879,7 @@ def _patch_tiktok(name):
                 return info
             music = [f for f in info.get('formats') or [] if f.get('vcodec') == 'none']
             fields = {k: v for k, v in info.items() if k not in ('formats', 'thumbnails', 'duration')}
-            fields['title'] = ' '.join((aweme_detail.get('desc') or '').split())[:100] or \
+            fields['title'] = ' '.join((aweme_detail.get('desc') or '').split())[:255] or \
                 f'{fields.get("channel") or fields.get("uploader") or "TikTok"} 的图片'
             return gallery_info(fields, images, music)
         wrapper._vd_patched = True
@@ -935,7 +935,7 @@ class XiaoHongShuNoteIE(InfoExtractor):
             raise ExtractorError('小红书没有返回笔记内容：链接要带分享时的 xsec_token（从 App / 网页的「分享」复制完整链接），'
                                  '或者笔记已删除', expected=True)
         user = note.get('user') or {}
-        title = ' '.join((note.get('title') or note.get('desc') or '').split())[:100] or f'小红书_{note_id}'
+        title = ' '.join((note.get('title') or note.get('desc') or '').split())[:255] or f'小红书_{note_id}'
         info = {
             'id': note_id, 'title': title, 'description': note.get('desc'),
             'uploader': user.get('nickname') or user.get('nickName'), 'uploader_id': user.get('userId'),
@@ -1034,7 +1034,7 @@ class BilibiliOpusIE(InfoExtractor):
         title = traverse_obj(modules, (..., 'module_title', 'text', {str}), get_all=False) or \
             re.sub(r'\s*-\s*哔哩哔哩\s*$', '', traverse_obj(detail, ('basic', 'title', {str})) or '') or text
         return gallery_info({
-            'id': post_id, 'title': ' '.join(title.split())[:100] or f'B站图文_{post_id}', 'description': text or None,
+            'id': post_id, 'title': ' '.join(title.split())[:255] or f'B站图文_{post_id}', 'description': text or None,
             'uploader': author.get('name'), 'uploader_id': str(author['mid']) if author.get('mid') else None,
             'timestamp': int_or_none(author.get('pub_ts')),
             'like_count': int_or_none(traverse_obj(modules, (..., 'module_stat', 'like', 'count'), get_all=False)),
@@ -1349,7 +1349,7 @@ def _tweet_gallery(ie, status, twid, photos):
     user = status.get('user') or {}
     text = traverse_obj(status, (('full_text', 'text'), {str}), get_all=False) or ''
     text = re.sub(r'\s*https?://t\.co/\S+', '', text).strip()      # 末尾的 t.co 链接就是图片本身
-    title = ' '.join(text.split())[:100] or f'{user.get("name") or "X"} 的图片'
+    title = ' '.join(text.split())[:255] or f'{user.get("name") or "X"} 的图片'
     sn = user.get('screen_name')
     from yt_dlp.utils import unified_timestamp
     info = {
@@ -1478,7 +1478,7 @@ def _patch_instagram():
                 return info
             fields = {k: v for k, v in info.items() if k not in ('_type', 'entries', 'formats', 'thumbnails',
                                                                   'duration', '__post_extractor')}
-            fields['title'] = (traverse_obj(prod, ('caption', 'text', {str})) or '').strip()[:100] or \
+            fields['title'] = (traverse_obj(prod, ('caption', 'text', {str})) or '').strip()[:255] or \
                 f'{fields.get("channel") or "Instagram"} 的图片'
             gallery = gallery_info(fields, images)
             if info.get('_type') == 'playlist':

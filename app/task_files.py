@@ -29,11 +29,57 @@ def name_suffixes(auto_rename):
     raise OSError('同名文件太多，请更换下载目录')
 
 
-def publish_file(source, target, auto_rename):
+def _units(text):
+    # NTFS 按 UTF-16 代码单元计数，常用汉字占 1，部分 emoji 和生僻字占 2。
+    if os.name == 'nt':
+        return len(text.encode('utf-16-le')) // 2
+    return len(os.fsencode(text))
+
+
+def _cut(text, limit):
+    if os.name == 'nt':
+        return text.encode('utf-16-le')[:2 * limit].decode('utf-16-le', errors='ignore')
+    return text.encode('utf-8')[:limit].decode('utf-8', errors='ignore')
+
+
+def stem_room(directory, tail):
+    """Win32 的 260 包括结尾的 NUL。目录、分隔符和实际后缀都按最终路径计算。"""
+    if os.name != 'nt':
+        return 255 - _units(tail)
+    prefix = os.path.join(os.path.abspath(directory), '')
+    # 单个文件名连扩展名、重名编号共 200，给日后移动文件预留目录空间。
+    return min(200, 259 - _units(prefix)) - _units(tail)
+
+
+def fit_stem(stem, room, margins=(0, 0)):
+    """margins 是标题两侧的字符数。只裁标题，不用分隔符猜作者名的位置。"""
+    if room < 1:
+        raise OSError('保存路径太长，请选择更短的下载目录')
+    if _units(stem) <= room:
+        return stem
+    left, right = margins
+    end = len(stem) - right
+    before, title, after = stem[:left], stem[left:end], stem[end:]
+    available = room - _units(before + after)
+    if available <= 0:
+        # 极端情况：目录太深，连作者本身都放不下。先省去分隔符。
+        name = before.removesuffix(' - ') if before.endswith(' - ') else before.removesuffix('_')
+        name = name or after.removeprefix('_')
+        return _cut(name, room).rstrip(' .') or '_'
+    return before + (_cut(title, available).rstrip(' .') or '_') + after
+
+
+def fitted_path(target, suffix='', margins=(0, 0)):
+    directory, name = os.path.split(target)
+    stem, ext = os.path.splitext(name)
+    tail = suffix + ext
+    return os.path.join(directory, fit_stem(stem, stem_room(directory, tail), margins) + tail)
+
+
+def publish_file(source, target, auto_rename, margins=(0, 0)):
     """单文件也在落盘时抢占名字，避免并发下载相互覆盖。"""
-    base, ext = os.path.splitext(target)
     for suffix in name_suffixes(auto_rename):
-        path = base + suffix + ext
+        path = fitted_path(target, suffix, margins)
         try:
             _move_new(source, path)
             return path
@@ -46,14 +92,14 @@ def output_template(task, s, now_name):
     tmpl = FILENAME_TEMPLATES[s.filename_template][1].replace('{quality}', task.tag.replace('%', '%%'))
     if task.live:
         # yt-dlp 会在标题后面加上现在的时间，但是只到分钟，标题太长时还会被截掉，再录一次就和上次的重名：自己加
-        tmpl = re.sub(r'%\(title\)(\.\d+s)', lambda m: f'%(vd_title){m.group(1)} {task.began or now_name()}', tmpl)
+        tmpl = tmpl.replace('%(title)s', f'%(vd_title)s {task.began or now_name()}')
     # 自动分文件夹：平台名是我们自己的中文名，作者交给 yt-dlp 模板（会自动去掉非法字符）
     platform_dir = re.sub(r'[\\/:*?"<>|]+', ' ', task.video.platform or '其它').strip().replace('%', '%%')
     if s.subfolder == 'platform':
         tmpl = os.path.join(platform_dir, tmpl)
     elif s.subfolder == 'platform_uploader':
         tmpl = os.path.join(platform_dir, '%(uploader,channel,creator|未知作者).40s', tmpl)
-    return os.path.join(task.out_dir, tmpl)
+    return os.path.join(os.fspath(task.out_dir).replace('%', '%%'), tmpl)
 
 
 def signature(path, directory=False):
@@ -111,6 +157,7 @@ class TaskFiles:
         self._dirs = {}
         self._files = {}
         self._gallery = {}
+        self.margins = (0, 0)
         self._subdirs = {}
         self._sealed = set()
         self._streams = set()
@@ -128,9 +175,27 @@ class TaskFiles:
         if stamp and (not existing or self._files.get(path) == stamp):
             return dict(path=path, kind=kind, index=index, ext=os.path.splitext(path)[1][1:].lower(), stamp=stamp)
 
+    def set_template(self, ydl, template, info):
+        # 先让 yt-dlp 按实际模板清理作者、清晰度、ID、录制时间等字段。
+        name = os.path.basename(template).removesuffix('.%(ext)s')
+        field = '%(vd_title)s' if '%(vd_title)s' in name else '%(title)s'
+        before, _, after = name.partition(field)
+        self.margins = tuple(len(ydl.evaluate_outtmpl(part, info, True)) if part else 0
+                             for part in (before, after))
+
+    @staticmethod
+    def _work_name(target):
+        # 临时目录、分片、续传状态和转码文件会追加后缀。只缩短工作名，最终名留到交付时确定。
+        directory, name = os.path.split(os.path.abspath(target))
+        overhead = '.vd-' + '0' * 16 + '/.part.vdstate.old-' + '0' * 32
+        if _units(name) > stem_room(directory, overhead):
+            return 'media' + os.path.splitext(name)[1]
+        return name
+
     def temp(self, target):
         """yt-dlp 的 temp 和最终输出分开。同名的另一个任务不会复用这些分片。"""
-        parent, name = os.path.split(os.path.abspath(target))
+        parent = os.path.dirname(os.path.abspath(target))
+        name = self._work_name(target)
         with self._lock:
             for folder, (original, identity) in self._dirs.items():
                 if not identity or original != target or signature(folder, True) != identity:
@@ -159,6 +224,20 @@ class TaskFiles:
         self._active.clear()
         self._sealed.clear()
         if task.live:
+            # 直播直接写入下载目录，.ts 和转换后的 .mp4 必须使用同一个主名。
+            if hasattr(ydl, 'get_output_path'):
+                output = ydl.get_output_path
+
+                def live_path(dir_type='', filename=None):
+                    path = output(dir_type, filename)
+                    if not filename:
+                        return path
+                    base, ext = os.path.splitext(path)
+                    fitted = fitted_path(base + '.mp4', margins=self.margins)
+                    return os.path.splitext(fitted)[0] + ext
+
+                ydl.get_output_path = live_path
+                task._expected_name = live_path(filename=task._expected_name)
             name = task._expected_name
             if name:
                 self._live = {p for p in (name, os.path.splitext(name)[0] + '.ts') if not os.path.lexists(p)}
@@ -271,12 +350,17 @@ class TaskFiles:
             if dest != root:
                 os.makedirs(dest, exist_ok=True)
             self.check(p)
-            parts[p] = (os.path.join(dest, stem), leaf[len(stem):], self._files[p])
+            parts[p] = (dest, leaf[len(stem):], self._files[p])
         if task.filepath not in parts:
             raise OSError('没有找到本次下载的成品')
+        requested = self._dirs[folder][0]
+        if os.path.splitext(self._work_name(requested))[0] == stem:
+            stem = os.path.splitext(os.path.basename(requested))[0]
+        room = min(stem_room(dest, ext) for dest, ext, _ in parts.values())
         with _publish_lock:
             for suffix in name_suffixes(auto_rename):
-                targets = {p: base + suffix + ext for p, (base, ext, _) in parts.items()}
+                base = fit_stem(stem, room - _units(suffix), self.margins) + suffix
+                targets = {p: os.path.join(dest, base + ext) for p, (dest, ext, _) in parts.items()}
                 if any(os.path.lexists(t) for t in targets.values()):
                     continue
                 moved = []
@@ -322,7 +406,7 @@ class TaskFiles:
             for folder, (original, identity) in self._dirs.items():
                 if folder not in self._active or not identity or signature(folder, True) != identity:
                     continue
-                base, ext = os.path.splitext(os.path.basename(original))
+                base, ext = os.path.splitext(self._work_name(original))
                 exact = {base + '.temp' + ext}
                 for path in self._streams:
                     if os.path.dirname(path) == folder:
@@ -367,7 +451,7 @@ class TaskFiles:
     def dump(self):
         with self._lock:
             return {'dirs': self._dirs.copy(), 'files': self._files.copy(), 'subdirs': self._subdirs.copy(),
-                    'gallery': self._gallery.copy()}
+                    'gallery': self._gallery.copy(), 'margins': self.margins}
 
     def restore(self, data):
         if not isinstance(data, dict):
@@ -390,6 +474,9 @@ class TaskFiles:
                         self._subdirs[path] = value
                 elif len(value) == 4 and signature(path) == value:
                     self._files[path] = value
+        margins = data.get('margins')
+        if isinstance(margins, (list, tuple)) and len(margins) == 2 and all(type(n) is int and n >= 0 for n in margins):
+            self.margins = tuple(margins)
         gallery = data.get('gallery')
         if isinstance(gallery, dict):
             self._gallery = {k: v for k, v in gallery.items() if isinstance(v, str) and v in self._files}

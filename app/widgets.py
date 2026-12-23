@@ -310,8 +310,8 @@ def safe_filename(name, limit=80):
 def save_cover_bytes(data, out_dir, title, auto_rename=True):
     """把封面原图保存为 JPG（本来就是 JPG 时原样写入，不二次压缩），返回保存路径。"""
     os.makedirs(out_dir, exist_ok=True)
-    base = os.path.join(out_dir, f'{safe_filename(title)} [封面]')
-    from .task_files import name_suffixes
+    from .task_files import fitted_path, name_suffixes
+    target = os.path.join(out_dir, f'{safe_filename(title, 255)} [封面].jpg')
     if data[:3] != b'\xff\xd8\xff':
         img = QImage.fromData(data)
         buf = QBuffer()
@@ -320,7 +320,7 @@ def save_cover_bytes(data, out_dir, title, auto_rename=True):
             raise OSError('封面图片转换失败')
         data = bytes(buf.data())
     for suffix in name_suffixes(auto_rename):
-        path = base + suffix + '.jpg'
+        path = fitted_path(target, suffix, (0, len(' [封面]')))
         try:
             with open(path, 'xb') as f:
                 f.write(data)

@@ -45,12 +45,13 @@ def gallery_files(info, with_live=True, pick=None, codec_pref='compat'):
     return out
 
 
-def gallery_paths(ydl, info, title, outtmpl, jobs):
+def gallery_paths(ydl, info, title, outtmpl, jobs, margins=(0, 0)):
     """图文的保存位置。返回 (每个文件的路径, 任务的「文件」)：
     帖子里只有一张图（没有实况）→ 和视频一样按文件名模板存成一个文件；
     多张 → 按文件名模板建一个文件夹，里面是「标题_01.jpg」「标题_01.mp4」（实况视频和它那张图同名）。
     只选了其中几张时也放进文件夹、保留原来的序号（标题_07.jpg），以后再补下别的几张不会冲突"""
     from yt_dlp.utils import sanitize_filename
+    from ..task_files import fit_stem, stem_room, _units, _cut
     base = ydl.prepare_filename({**info, 'ext': 'jpg'}, outtmpl=outtmpl)
     base = base[:-4] if base.lower().endswith('.jpg') else os.path.splitext(base)[0]
     count = len((info or {}).get('vd_gallery') or []) or len(jobs)
@@ -59,6 +60,16 @@ def gallery_paths(ydl, info, title, outtmpl, jobs):
         return [path], path
     width = max(2, len(str(count)))
     short = sanitize_filename(title or info.get('id') or 'image')[:40].strip(' .') or 'image'
+    directory, name = os.path.split(base)
+    # 文件夹也要给子文件及下载中的短临时名留出位置。
+    longest_ext = max(['webp', *(job[3] for job in jobs)], key=len)
+    room = stem_room(directory, '/_' + '0' * width + '.' + longest_ext)
+    left, right = margins
+    protected = name[:left] + name[len(name) - right:]
+    short = _cut(short, max(1, room - _units(protected) - 1)).rstrip(' .') or '_'
+    # 传统 Win32 创建文件夹时还需要给 8.3 文件名预留空间。
+    room = min(room - _units(short), stem_room(directory, '/12345678.12'))
+    base = os.path.join(directory, fit_stem(name, room, margins).rstrip(' .') or '_')
     return [os.path.join(base, f'{short}_{i:0{width}d}.{ext}') for i, _u, _h, ext, _live in jobs], base
 
 
@@ -90,11 +101,14 @@ def sniff_ext(head):
     return ''
 
 
-def existing_variant(path, video=False):
+def existing_variant(path, video=False, margins=None):
     """同名但扩展名可能被纠正过的已下载文件（续传时判断这张图下过没有）"""
     stem = os.path.splitext(path)[0]
     for ext in (os.path.splitext(path)[1].lstrip('.'), *(VIDEO_EXTS if video else IMAGE_EXTS)):
         p = f'{stem}.{ext}'
+        if margins is not None:
+            from ..task_files import fitted_path
+            p = fitted_path(p, margins=margins)
         if ext and core._file_size(p) > 0:
             return p
     return ''
@@ -106,9 +120,12 @@ def fetch_file(ydl, urls, headers, dest, on_bytes=None, should_stop=None, chunk=
     返回 (文件大小, 最终路径)。"""
     from yt_dlp.networking import Request
     tmp = dest + '.part'
-    if getattr(ydl, 'vd_gallery_files', False) is True:
-        import uuid
-        tmp += '.' + uuid.uuid4().hex
+    margins = getattr(ydl, 'vd_gallery_margins', None)
+    if margins is not None:
+        import tempfile
+        with tempfile.NamedTemporaryFile(dir=os.path.dirname(dest), delete=False) as f:
+            tmp = f.name
+        auto_rename = ydl.vd_gallery_auto_rename
     clean = {k: v for k, v in (headers or {}).items() if k.lower() not in ('cookie', 'range')}
     last = None
     for url in urls:
@@ -141,12 +158,15 @@ def fetch_file(ydl, urls, headers, dest, on_bytes=None, should_stop=None, chunk=
                 dest = f'{os.path.splitext(dest)[0]}.{real}'
             if auto_rename:
                 from ..task_files import publish_file
-                dest = publish_file(tmp, dest, auto_rename=True)
+                dest = publish_file(tmp, dest, True, margins or (0, 0))
             else:
+                if margins is not None:
+                    from ..task_files import fitted_path
+                    dest = fitted_path(dest, margins=margins)
                 os.replace(tmp, dest)
             return n, dest
         except core._Stopped:
-            if getattr(ydl, "vd_gallery_files", False) is True:
+            if margins is not None:
                 try:
                     os.remove(tmp)
                 except OSError:

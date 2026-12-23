@@ -79,7 +79,7 @@ def _variants(text):
 def page_title(text):
     m = _TITLE.search(text) or _TITLE2.search(text)
     title = html.unescape(m.group(1)).strip() if m else ''
-    return re.sub(r'\s+', ' ', title)[:200]
+    return re.sub(r'\s+', ' ', title)[:255]
 
 
 def find_in_html(text, base):
@@ -402,7 +402,7 @@ def _resources(session, found, page, title, ua=UA, referer=None, stopped=None, o
 def from_browser(data, url, log=None, stopped=None):
     """手机版：系统的网页组件在后台打开网页看到的（PageFetcher.watch）→ (标题, [Resource], 是不是加了密)。
     先是播放器真的去请求过的地址，再是网页最后的样子里写着的。"""
-    page, title = data.get('url') or url, re.sub(r'\s+', ' ', data.get('title') or '').strip()[:200]
+    page, title = data.get('url') or url, re.sub(r'\s+', ' ', data.get('title') or '').strip()[:255]
     hits = [h for h in data.get('hits') or [] if h.get('url')]
     found = [(h['url'], *(_MEDIA_EXT.get(_ext(h['url'])) or ('file', '视频')), '') for h in hits]
     found += find_in_html(data.get('html') or '', page)

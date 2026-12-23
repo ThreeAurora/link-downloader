@@ -434,7 +434,7 @@ class SettingsPanel(ui.Overlay):
         box.addWidget(_btn('更改…', self._change_dir))
         self.dir_desc = self._row(lay, '保存位置', self.s.download_dir, box, tip=False)
         self._row(lay, '自动分文件夹', '', self._combo('subfolder', SUBFOLDER_MODES.items()))
-        self._row(lay, '文件名格式', '下划线格式最多保留标题前 80 个字符、作者前 30 个字符',
+        self._row(lay, '文件名格式', '文件名最多 200 个字符（含扩展名），优先保留作者名。目录较深时自动缩短标题。',
                   self._combo('filename_template', [(k, v[0]) for k, v in FILENAME_TEMPLATES.items()]))
         self._row(lay, '重名时自动重命名', '视频、音频和图文重名时依次加 _1、_2。再次下载时直接另存，关闭后沿用原处理方式。',
                   self._toggle('auto_rename'))
