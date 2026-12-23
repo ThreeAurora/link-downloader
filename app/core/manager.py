@@ -375,7 +375,7 @@ class DownloadManager:
             else:
                 self._finish_extras(task, task.recovery['subs'], task.recovery['autos'])
             self._checkpoint(task, 'publish')
-        task.files.publish(task, task.recovery.get('original', task.filepath))
+        task.files.publish(task, task.recovery.get('original', task.filepath), self.get_settings().auto_rename)
         task.recovery = {}
 
     def _retry_local(self, task, logger):
@@ -525,7 +525,7 @@ class DownloadManager:
                 if 'Thumbnail' in str(e) and task.filepath and os.path.exists(task.filepath):
                     self.log('warning', f'[任务{task.id}] 封面嵌入失败（视频已下载）：{e}')
                     if staged:
-                        task.files.publish(task, task.filepath)
+                        task.files.publish(task, task.filepath, self.get_settings().auto_rename)
                     self._finish(task)
                     return
             if task._frag.offline and task._frag.reconnect and not task.live:
@@ -610,6 +610,7 @@ class DownloadManager:
         已经下好的跳过：暂停后继续 = 接着下还没下的；取消 = 删掉这次下的。"""
         info = task.video.info
         s = self.get_settings()
+        auto_rename = s.auto_rename
         logger = core._Logger(self.log, f'[任务{task.id}] ')
         jobs = core.gallery_files(info, task.option.format == 'gallery+live', task.pick, s.codec_preference)
         if not jobs:
@@ -618,10 +619,11 @@ class DownloadManager:
         core.site_cookies_fresh(info.get('webpage_url') or task.video.url, self.log)
         lock = threading.Lock()
         got = {'bytes': 0, 'done': 0, 'new': 0, 'last': 0.0}
-        created, errors, pending = [], [], []
+        saved, errors, pending = [], [], []
         outputs = {}
 
         def record(job, path, existing=False):
+            saved.append(path)
             index, live = job[0], job[4]
             outputs[index, live] = task.files.output(path, 'live' if live else 'image', index, existing)
 
@@ -632,7 +634,12 @@ class DownloadManager:
                 task._expected_name = target
                 ydl.vd_gallery_files = True
                 for job, path in zip(jobs, paths):
-                    have = '' if task.overwrite else core.existing_variant(path, video=job[4])
+                    have = task.files.gallery_file(path)
+                    if not have and not task.overwrite:
+                        existing = core.existing_variant(path, video=job[4])
+                        # 旧任务只记录了落盘路径和签名，没有请求路径到成品的映射。
+                        if existing and (not auto_rename or task.files.output(existing, 'image', existing=True)):
+                            have = existing
                     if have:
                         record(job, have, existing=True)
                         got['bytes'] += _file_size(have)
@@ -668,12 +675,12 @@ class DownloadManager:
 
                 def one(job, path):
                     _i, urls, headers, _ext, _live = job
-                    _n, final = core.fetch_file(ydl, urls, headers, path, on_bytes, lambda: bool(task._stop))
+                    _n, final = core.fetch_file(ydl, urls, headers, path, on_bytes, lambda: bool(task._stop),
+                                                auto_rename=auto_rename)
                     with lock:
                         got['done'] += 1
-                        created.append(final)
                         record(job, final)
-                        task.files.remember(final)
+                        task.files.remember(final, gallery_path=path)
                     report()
 
                 report(force=True)
@@ -705,10 +712,8 @@ class DownloadManager:
             self._fail_task(task, error=hint, error_raw=raw)
             return
         task.outputs = [outputs[k] for k in sorted(outputs) if outputs[k]]
-        task.filepath = task._expected_name
-        if len(jobs) == 1:      # 只有一个文件：扩展名可能按真实格式改过
-            task.filepath = (created[0] if created else core.existing_variant(task.filepath, video=jobs[0][4])) \
-                or task.filepath
+        # 单张图用最终文件名（可能改过扩展名或加了编号），多张用目录。
+        task.filepath = saved[0] if len(jobs) == 1 and saved else task._expected_name
         task.progress, task.stage = 1.0, ''
         task.downloaded = task.total = got['bytes']
         self._transition(task, core.DONE if got['new'] or not got['done'] else core.EXISTS)
@@ -1041,18 +1046,9 @@ class DownloadManager:
         task.subs_embedded = True
         self.log('info', f'[任务{task.id}] 字幕已放进视频文件：{"、".join(core.sub_name(x, x in autos) for x, _ in files)}')
 
-    @staticmethod
-    def _publish_audio(source, target):
-        # 同名重试也只创建新文件。Windows 的 rename 不会覆盖，其他系统用硬链接原子占名。
-        base = os.path.splitext(target)[0]
-        for i in range(1, 10001):
-            path = target if i == 1 else f'{base} ({i}).m4a'
-            try:
-                (os.rename if os.name == 'nt' else os.link)(source, path)
-                return path
-            except FileExistsError:
-                continue
-        raise OSError('同名音频太多，请更换下载目录')
+    def _publish_audio(self, source, target):
+        from ..task_files import publish_file
+        return publish_file(source, target, self.get_settings().auto_rename)
 
     def _extract_audio(self, task, source):
         from ..ffmpeg_runner import run_ffmpeg

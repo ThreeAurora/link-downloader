@@ -10,6 +10,8 @@ import sys
 import tempfile
 from zipfile import ZipFile
 
+from make_portable_zip import EXE_NAME
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -138,7 +140,7 @@ def check_native(archive, platform, expected):
     mobile = platform == 'android'
     root = '' if mobile else '链接解析下载器/'
     generated = ({'lib/arm64-v8a/libpanengine.so'} if mobile else
-                 {'LinkDownloader.exe', '_internal/pan-engine.exe'})
+                 {EXE_NAME, '_internal/pan-engine.exe'})
     actual = {}
 
     def scan(files, parent=''):

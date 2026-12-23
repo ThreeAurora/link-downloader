@@ -21,6 +21,26 @@ def _move_new(source, dest):
         os.unlink(source)
 
 
+def name_suffixes(auto_rename):
+    """先试原名。关闭自动另存时，手动重新下载仍用旧版的括号编号。"""
+    yield ''
+    for i in range(1, 10000):
+        yield f'_{i}' if auto_rename else f' ({i + 1})'
+    raise OSError('同名文件太多，请更换下载目录')
+
+
+def publish_file(source, target, auto_rename):
+    """单文件也在落盘时抢占名字，避免并发下载相互覆盖。"""
+    base, ext = os.path.splitext(target)
+    for suffix in name_suffixes(auto_rename):
+        path = base + suffix + ext
+        try:
+            _move_new(source, path)
+            return path
+        except FileExistsError:
+            continue
+
+
 def output_template(task, s, now_name):
     """输出文件名模板（完整路径，yt-dlp 格式）：下载目录 [/平台[/作者]]/文件名模板"""
     tmpl = FILENAME_TEMPLATES[s.filename_template][1].replace('{quality}', task.tag.replace('%', '%%'))
@@ -90,6 +110,7 @@ class TaskFiles:
         self._lock = threading.RLock()
         self._dirs = {}
         self._files = {}
+        self._gallery = {}
         self._subdirs = {}
         self._sealed = set()
         self._streams = set()
@@ -230,7 +251,7 @@ class TaskFiles:
             os.mkdir(folder)
             self._subdirs[folder] = signature(folder, True)
 
-    def publish(self, task, original):
+    def publish(self, task, original, auto_rename=True):
         """在同盘一次移出成品。同组视频、字幕、弹幕和封面共用一个空闲名字。"""
         folder, name = os.path.split(original)
         stem = os.path.splitext(name)[0]
@@ -254,8 +275,7 @@ class TaskFiles:
         if task.filepath not in parts:
             raise OSError('没有找到本次下载的成品')
         with _publish_lock:
-            for i in range(1, 10001):
-                suffix = '' if i == 1 else f' ({i})'
+            for suffix in name_suffixes(auto_rename):
                 targets = {p: base + suffix + ext for p, (base, ext, _) in parts.items()}
                 if any(os.path.lexists(t) for t in targets.values()):
                     continue
@@ -274,19 +294,25 @@ class TaskFiles:
                         continue
                     raise
                 break
-            else:
-                raise OSError('同名文件太多，请更换下载目录')
         task.filepath = task._expected_name = targets[task.filepath]
         task.burned_path = targets.get(task.burned_path, '')
         task.danmaku_xml = targets.get(task.danmaku_xml, '')
         task.attachments = {targets[p]: k for p, k in task.attachments.items() if p in targets}
         self.cleanup()
 
-    def remember(self, path):
+    def gallery_file(self, requested):
+        """图文续传只复用本任务已经保存的文件，含自动编号和纠正后的扩展名。"""
+        path = self._gallery.get(requested)
+        if path and self._files.get(path) and self._files[path] == signature(path):
+            return path
+
+    def remember(self, path, gallery_path=None):
         with self._lock:
             stamp = signature(path)
             if stamp and self._inside(path):
                 self._files[path] = stamp
+                if gallery_path:
+                    self._gallery[gallery_path] = path
 
     def collect(self):
         """只在下载器交还文件时调用。取消、重开软件都不能重新认领。"""
@@ -340,7 +366,8 @@ class TaskFiles:
 
     def dump(self):
         with self._lock:
-            return {'dirs': self._dirs.copy(), 'files': self._files.copy(), 'subdirs': self._subdirs.copy()}
+            return {'dirs': self._dirs.copy(), 'files': self._files.copy(), 'subdirs': self._subdirs.copy(),
+                    'gallery': self._gallery.copy()}
 
     def restore(self, data):
         if not isinstance(data, dict):
@@ -363,3 +390,6 @@ class TaskFiles:
                         self._subdirs[path] = value
                 elif len(value) == 4 and signature(path) == value:
                     self._files[path] = value
+        gallery = data.get('gallery')
+        if isinstance(gallery, dict):
+            self._gallery = {k: v for k, v in gallery.items() if isinstance(v, str) and v in self._files}

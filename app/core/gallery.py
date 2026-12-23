@@ -100,7 +100,7 @@ def existing_variant(path, video=False):
     return ''
 
 
-def fetch_file(ydl, urls, headers, dest, on_bytes=None, should_stop=None, chunk=256 * 1024):
+def fetch_file(ydl, urls, headers, dest, on_bytes=None, should_stop=None, chunk=256 * 1024, *, auto_rename=False):
     """下载一个小文件（图片 / 实况视频）：先写 dest.part，下完改名。地址依次试，网站返回网页（不是图片 / 视频）也算失败。
     扩展名和文件真实格式不符时按真实格式改名。on_bytes(增加的字节数)：失败时会把这个地址已经报过的字节数减回去。
     返回 (文件大小, 最终路径)。"""
@@ -139,7 +139,11 @@ def fetch_file(ydl, urls, headers, dest, on_bytes=None, should_stop=None, chunk=
             cur = os.path.splitext(dest)[1].lstrip('.').lower().replace('jpeg', 'jpg')
             if real and real != cur:
                 dest = f'{os.path.splitext(dest)[0]}.{real}'
-            os.replace(tmp, dest)
+            if auto_rename:
+                from ..task_files import publish_file
+                dest = publish_file(tmp, dest, auto_rename=True)
+            else:
+                os.replace(tmp, dest)
             return n, dest
         except core._Stopped:
             if getattr(ydl, "vd_gallery_files", False) is True:

@@ -237,7 +237,7 @@ class BuildReleaseTest(unittest.TestCase):
                                              'lib/arm64-v8a/libpanengine.so']:
                                     z.writestr(item, b'data')
                             elif complete:
-                                for item in ['LinkDownloader.exe', '_internal/pan-engine.exe',
+                                for item in [pack.EXE_NAME, '_internal/pan-engine.exe',
                                              'ffmpeg/ffmpeg.exe', 'ffmpeg/ffprobe.exe']:
                                     z.writestr('链接解析下载器/' + item, b'data')
                 current = 'a' * 40 + ' 2026-12-15T12:30:00Z aaaaaaaa-12345678'

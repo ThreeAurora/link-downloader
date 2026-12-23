@@ -1067,7 +1067,7 @@ class ResultsPage:
         data = self.thumbs.raw_data(row.cover_url)
         if not data:
             return
-        dlg = CoverDialog(data, row.video.title, self.settings.download_dir, self)
+        dlg = CoverDialog(data, row.video.title, self.settings.download_dir, self, auto_rename=self.settings.auto_rename)
         if dlg.exec() and dlg.saved_path:
             self._cover_saved(dlg.saved_path)
 
@@ -1091,7 +1091,7 @@ class ResultsPage:
             self.notify('封面加载失败，无法保存', 'error')
             return
         try:
-            self._cover_saved(save_cover_bytes(data, out_dir, title))
+            self._cover_saved(save_cover_bytes(data, out_dir, title, self.settings.auto_rename))
         except OSError as e:
             self.notify(f'保存封面失败：{e}', 'error')
 
@@ -1153,19 +1153,17 @@ class ResultsPage:
                     self.notify('这场直播已经在录了' if t.live else '这个视频的该清晰度已经在下载列表里了')
                 return False
         overwrite = False
-        # 「全部下载」时用后台查好的记录（几百张卡片逐个查数据库、看文件在不在会卡住界面）；单独点「下载」时现查
-        hist = row.hist if quiet else self._history_of(row.video)
-        # 图文只选了几张：已经有的那几张会自动跳过（不覆盖），不用问
-        # 直播每次录的都不一样：以前录过也照样录
         live = bool(row.video.info.get('is_live'))
-        done_before = [h for h in hist if h['quality'] == option.tag and h['exists']] if not pick and not live else []
-        if done_before and quiet:
-            return False
-        if done_before:
-            again = self._ask_again(row, option, option.tag, done_before)
-            if again is None:
-                return False
-            overwrite = again
+        if not self.settings.auto_rename and not pick and not live:
+            # 「全部下载」用后台查好的记录，避免逐张查数据库卡住界面。
+            hist = row.hist if quiet else self._history_of(row.video)
+            done_before = [h for h in hist if h['quality'] == option.tag and h['exists']]
+            if done_before:
+                if quiet:
+                    return False
+                overwrite = self._ask_again(row, option, option.tag, done_before)
+                if overwrite is None:
+                    return False
         task = core.DownloadTask(row.video, option, self.settings.download_dir, save_cover=self.settings.save_cover)
         task.cloud = self.cloud_wanted()
         task.cloud_account = self.cloud_account() if task.cloud else ''
@@ -1222,11 +1220,12 @@ class ResultsPage:
                t.status in (core.QUEUED, core.RUNNING, core.MERGING, core.PAUSED) for t in self.manager.tasks):
             self.notify('这一段已经在下载列表里了')
             return
-        again = self._ask_again(row, task.option, task.tag,
-                                [h for h in self._history_of(row.video) if h['quality'] == task.tag and h['exists']])
-        if again is None:
-            return
-        task.overwrite = again
+        if not self.settings.auto_rename:
+            recs = [h for h in self._history_of(row.video) if h['quality'] == task.tag and h['exists']]
+            again = self._ask_again(row, task.option, task.tag, recs)
+            if again is None:
+                return
+            task.overwrite = again
         self.task_row[task.id] = token
         self.manager.add(task)
         self.notify('已加入片段下载', 'ok')

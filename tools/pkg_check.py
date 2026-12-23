@@ -21,7 +21,7 @@ import zipfile
 from pathlib import Path
 import no_leak
 import notices
-from make_portable_zip import output_root
+from make_portable_zip import EXE_NAME, output_root
 from no_leak import ROOT
 
 NOW = re.search(r"APP_VERSION = '([\d.]+)'", open(os.path.join(ROOT, 'app', '__init__.py'), encoding='utf-8').read()).group(1)
@@ -187,7 +187,7 @@ def check_apk(path):
 
 def check_exe(folder):
     from PyInstaller.archive.readers import CArchiveReader
-    exe = os.path.join(folder, 'LinkDownloader.exe')
+    exe = os.path.join(folder, EXE_NAME)
     arch = CArchiveReader(exe)
     for name, entry in arch.toc.items():
         if entry[-1] in ('s', 'm', 'M'):
@@ -230,7 +230,7 @@ def check_exe(folder):
 def check_setup(path):
     with open(path, 'rb') as f:
         look('setup.exe', f.read())
-    if os.path.getmtime(path) < os.path.getmtime(os.path.join(FOLDER, 'LinkDownloader.exe')):
+    if os.path.getmtime(path) < os.path.getmtime(os.path.join(FOLDER, EXE_NAME)):
         found.append('安装版  比 dist 文件夹旧，要重新打包')
     newer('安装版', path, 'installer.iss')
     notes.append('安装版（setup.exe）拆不开，里面的没有比：装到电脑上以后，用 --dir 安装位置 查')
@@ -275,7 +275,7 @@ def check_dir(folder):
 if '--dir' in sys.argv:
     check_dir(sys.argv[sys.argv.index('--dir') + 1])
 else:
-    miss = [p for p in (APK, ZIP, SETUP, os.path.join(FOLDER, 'LinkDownloader.exe')) if not os.path.exists(p)]
+    miss = [p for p in (APK, ZIP, SETUP, os.path.join(FOLDER, EXE_NAME)) if not os.path.exists(p)]
     if miss:
         sys.exit('没法查，还没打包：' + '、'.join(miss))
     for archive in (APK, ZIP, SETUP):

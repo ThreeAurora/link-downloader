@@ -434,8 +434,10 @@ class SettingsPanel(ui.Overlay):
         box.addWidget(_btn('更改…', self._change_dir))
         self.dir_desc = self._row(lay, '保存位置', self.s.download_dir, box, tip=False)
         self._row(lay, '自动分文件夹', '', self._combo('subfolder', SUBFOLDER_MODES.items()))
-        self._row(lay, '文件名格式', '', self._combo('filename_template',
-                                                     [(k, v[0]) for k, v in FILENAME_TEMPLATES.items()]))
+        self._row(lay, '文件名格式', '下划线格式最多保留标题前 80 个字符、作者前 30 个字符',
+                  self._combo('filename_template', [(k, v[0]) for k, v in FILENAME_TEMPLATES.items()]))
+        self._row(lay, '重名时自动重命名', '视频、音频和图文重名时依次加 _1、_2。再次下载时直接另存，关闭后沿用原处理方式。',
+                  self._toggle('auto_rename'))
         self._section(lay, '速度')
         self._row(lay, '同时下载的任务数', '多个视频同时下载；网速一般时 2～3 个最合适', self._spin('max_concurrent', 1, 10))
         self._row(lay, '每个文件的连接数', '直链格式（B站、抖音、YouTube、快手等大部分视频）一个文件同时用几条连接下载：'

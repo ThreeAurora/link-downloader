@@ -261,7 +261,7 @@ class PortableZipTest(unittest.TestCase):
         sys.path.insert(0, os.path.join(ROOT, 'tools'))
         import make_portable_zip as mpz
         d = tempfile.mkdtemp(dir=_TMP)
-        for rel in ('LinkDownloader.exe', '_internal/app/fonts/OFL.txt', '_internal/certifi/cacert.pem', 'ffmpeg/ffmpeg.exe'):
+        for rel in (mpz.EXE_NAME, '_internal/app/fonts/OFL.txt', '_internal/certifi/cacert.pem', 'ffmpeg/ffmpeg.exe'):
             os.makedirs(os.path.dirname(os.path.join(d, rel)) or d, exist_ok=True)
             open(os.path.join(d, rel), 'wb').close()
         self.assertEqual(mpz.find_personal(d), [])

@@ -178,6 +178,8 @@ FILENAME_TEMPLATES = {
     'title': ('标题', '%(title).100s.%(ext)s'),
     'title_id': ('标题 [视频ID]', '%(title).80s [%(id)s].%(ext)s'),
     'uploader_title': ('作者 - 标题', '%(uploader).30s - %(title).80s.%(ext)s'),
+    'title_uploader': ('标题_作者', '%(title).80s_%(uploader,channel,creator|未知作者).30s.%(ext)s'),
+    'uploader_title_underscore': ('作者_标题', '%(uploader,channel,creator|未知作者).30s_%(title).80s.%(ext)s'),
 }
 
 CODEC_PREFERENCES = {
@@ -239,6 +241,7 @@ class Settings:
     fragment_threads: int = 8     # 分片格式（HLS / DASH）同时下几片
     connections: int = 8          # 直链格式每个文件同时用几条连接（多连接下载，1 = 不用）
     filename_template: str = 'title_quality'
+    auto_rename: bool = True
     codec_preference: str = 'compat'
     proxy: str = ''               # 空 = 跟随系统代理
     login_browser: str = ''       # 登录网站用哪个浏览器：空 = 自动（Edge 优先）/ Edge / Chrome / Brave（app/browser.py）

@@ -46,8 +46,7 @@ sys.path.insert(0, os.path.join(SPECPATH, 'tools'))
 import notices  # noqa: E402
 notices.check_analysis(a.pure + a.binaries + a.datas, os.path.join(work, 'pan-engine.exe'))
 pyz = PYZ(a.pure)
-# exe 用英文名：exe 文件名是中文时，部分电脑一启动约 5 秒就闪退（DirectWrite 抛异常，见 GitHub #5、#21），
-# 改成英文名就好；文件夹名是中文没关系，所以文件夹、快捷方式、窗口标题照旧叫「链接解析下载器」
-exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name='LinkDownloader', icon='app/icon.ico',
+from make_portable_zip import EXE_NAME  # noqa: E402
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name=os.path.splitext(EXE_NAME)[0], icon='app/icon.ico',
           console=False, upx=False)
 coll = COLLECT(exe, a.binaries, a.datas, name='链接解析下载器', upx=False)

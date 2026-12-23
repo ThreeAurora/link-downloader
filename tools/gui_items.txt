@@ -16,6 +16,7 @@ MainWindow	按钮	YouTube N
 MainWindow	按钮	下载
 MainWindow	按钮	从列表移除
 MainWindow	按钮	从列表移除（不删文件）
+MainWindow	按钮	任务 vN
 MainWindow	按钮	全部 N
 MainWindow	按钮	全部暂停
 MainWindow	按钮	全部继续
@@ -54,7 +55,7 @@ MainWindow	按钮	视频分区
 MainWindow	按钮	视频号
 MainWindow	按钮	视频号 N
 MainWindow	按钮	解析新链接
-MainWindow	按钮	链接解析下载器 未登录 B站 · 设置与更多
+MainWindow	按钮	链接解析下载器 by简单魔改版 未登录 B站 · 设置与更多
 MainWindow	文字	N 个文件 · N MB · 云盘 N%
 MainWindow	文字	N 个文件 · N MB · 云盘上传失败
 MainWindow	文字	N 个文件 · N MB · 已传到云盘
@@ -71,6 +72,7 @@ MainWindow	文字	[NP] · N B · 刚刚 · 云盘上传失败
 MainWindow	文字	[NP] · N.N GB · 刚刚 · 文件已不在原位置
 MainWindow	文字	[NP] · N.N GB · 刚刚 · 文件已不在原位置 · 云盘 N%
 MainWindow	文字	[NP] · N.N GB · 刚刚 · 文件已不在原位置 · 云盘上传失败
+MainWindow	文字	by简单魔改版
 MainWindow	文字	下载
 MainWindow	文字	下载中 N · 等待 N · 完成 N 保存到 <路径>
 MainWindow	文字	下载好的视频 N 个
@@ -377,7 +379,6 @@ MainWindow	按钮	不要了（已经录到的会删掉）
 MainWindow	按钮	以后两个都留
 MainWindow	按钮	以后只要原视频
 MainWindow	按钮	以后把字幕放进视频文件里
-MainWindow	按钮	任务 vN
 MainWindow	按钮	取消 [灰]
 MainWindow	按钮	就要弹幕版
 MainWindow	按钮	暂停 [灰]
@@ -737,7 +738,7 @@ UpdateDialog	文字	又一条
 UpdateDialog	文字	当前 N.N.N · 发布于 N 年 N 月 N 日 · 安装包 N MB
 UpdateDialog	文字	新功能
 UpdateDialog	文字	正在下载 N% · N MB / N MB
-UpdateDialog	文字	链接解析下载器 N.N.N
+UpdateDialog	文字	链接解析下载器 by简单魔改版 N.N.N
 
 [MenuTest.test_account_menu]
 Dialog	按钮	取消 ¦ 退出登录
@@ -794,7 +795,7 @@ SettingsPanel	文字	设置、历史记录、登录信息、头像和日志都�
 SettingsPanel	文字	识别二维码（Apache N.N）
 SettingsPanel	文字	软件更新
 SettingsPanel	文字	还有问题？加 QQ 交流群 N，和其他用户、作者一起交流。
-SettingsPanel	文字	链接解析下载器
+SettingsPanel	文字	链接解析下载器 by简单魔改版
 SettingsPanel	文字	随包许可原文
 SettingsPanel	文字	音视频合并与转换（GPL）
 SettingsPanel	文字	预览版每天更新，网站改版后修得最快，偶尔会有新问题；一般用稳定版就够了
@@ -810,9 +811,10 @@ QMenu	菜单	粘贴剪贴板里的链接并解析 ¦ 从文本文件导入链接
 QMenu	菜单	逐个选择 每个视频默认最高画质，可在卡片里单独改 ¦ 全部最高画质 ¦ 全部 Np 没有时取更低一档 ¦ 全部 Np ¦ 全部 Np ¦ 全部 Np ¦ 全部仅音频 只列出音频：无损、杜比全景声、Opus、AAC…，默认选音质最好的 ¦ 全部转为 MPN 只列出音频，默认选转为 MPN
 SettingsPanel	下拉	不分文件夹（全部放在下载目录） ¦ 按平台（如 Download\B站\） ¦ 按平台 + 作者（如 Download\B站\UP主名\）
 SettingsPanel	下拉	兼容优先（H.N，任何播放器都能放） ¦ 体积优先（AVN/VPN/H.N，同画质文件更小） ¦ 画质优先（同一清晰度选码率最高的，文件最大） ¦ 指定 H.N ¦ 指定 H.N ¦ 指定 AVN ¦ 指定 VPN
-SettingsPanel	下拉	标题 [清晰度] ¦ 标题 ¦ 标题 [视频ID] ¦ 作者 - 标题
+SettingsPanel	下拉	标题 [清晰度] ¦ 标题 ¦ 标题 [视频ID] ¦ 作者 - 标题 ¦ 标题_作者 ¦ 作者_标题
 SettingsPanel	按钮	关闭（Esc） ¦ 常规 ¦ 字体 ¦ 下载 ¦ 字幕与弹幕 ¦ 通知 ¦ 网络与登录 ¦ 解析内核 ¦ 谷歌云盘 ¦ 新手帮助 ¦ 关于 ¦ 打开 ¦ 更改…
 SettingsPanel	文字	<路径>
+SettingsPanel	文字	下划线格式最多保留标题前 N 个字符、作者前 N 个字符
 SettingsPanel	文字	下载视频时另存一张与视频同名的 JPG（也可以在输入框下方的「封面」开关切换）
 SettingsPanel	文字	保存
 SettingsPanel	文字	保存位置
@@ -840,8 +842,10 @@ SettingsPanel	文字	网盘下载
 SettingsPanel	文字	网盘分享里的文件同时下载几个
 SettingsPanel	文字	网络断了、下载地址过期等情况自动重试的次数
 SettingsPanel	文字	自动分文件夹
+SettingsPanel	文字	视频、音频和图文重名时依次加 _N、_N。再次下载时直接另存，关闭后沿用原处理方式。
 SettingsPanel	文字	资源管理器缩略图、播放器里直接显示封面
 SettingsPanel	文字	速度
+SettingsPanel	文字	重名时自动重命名
 SettingsPanel	文字	限速
 
 [MenuTest.test_pan_menus]

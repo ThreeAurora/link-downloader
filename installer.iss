@@ -8,10 +8,8 @@
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
-#define AppName "链接解析下载器"
-; exe 用英文名：exe 文件名是中文时，部分电脑一启动约 5 秒就闪退（GitHub #5、#21），改成英文就好。
-; 快捷方式、开始菜单、卸载列表里显示的名字照旧是 AppName（中文）
-#define AppExe "LinkDownloader.exe"
+#define AppName "链接解析下载器 by简单魔改版"
+#define AppExe "LinkDownloader by简单魔改版.exe"
 ; 2.7.0 及以前的 exe 名：升级时删掉
 #define OldExe "链接解析下载器.exe"
 #ifndef SrcDir

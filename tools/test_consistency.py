@@ -964,7 +964,7 @@ class VersionTest(unittest.TestCase):
                            ('_internal/x.dll', b'v1')):
             with self.subTest(name=name, data=data), ZipFile(io.BytesIO(), 'w') as archive:
                 archive.writestr(name, data)
-                archive.writestr('链接解析下载器/LinkDownloader.exe', b'new')
+                archive.writestr('链接解析下载器/' + notices.EXE_NAME, b'new')
                 if name.startswith('链接') and data == b'v1':
                     notices.check_native(archive, 'windows', lock)
                 else:

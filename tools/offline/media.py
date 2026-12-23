@@ -805,6 +805,10 @@ class SectionTwiceTest(unittest.TestCase):
     def test_done(self):
         t = self.go().pop()
         self.recs = [dict(quality=t.tag, filepath='D:/x.mp4', ts=0, exists=True)]
+        self.assertEqual(len(self.go()), 1)                    # 默认直接另存
+        self.assertFalse(self.asked)
+        self.win.manager.tasks.clear()
+        self.win.settings.auto_rename = False
         self.assertEqual(self.go(), [])                        # 点了「取消」
         self.assertEqual(self.asked, ['「1080P · 片段 0m10s-0m20s」已经下载过了'])
         self.answer = 'again'
@@ -940,7 +944,7 @@ class OriginalAudioTest(unittest.TestCase):
             task = run()
             self.assertEqual(task.status, core.DONE, task.error)
             out = Path(task.filepath)
-            self.assertEqual(out.suffix, '.m4a')
+            self.assertEqual(out.name, f'样本 [音频]_{len(saved) + 1}.m4a')
             self.assertEqual([(o['kind'], o['path']) for o in task.outputs], [('audio', str(out))])
             history.add(task)
             self.assertEqual(history.lookup(task.video.info)[0]['filepath'], str(out))
@@ -1035,7 +1039,50 @@ class SameNameTest(unittest.TestCase):
                     self.manager._download(task)
                 self.verify(tasks)
                 if template == 'title_quality':
-                    self.assertEqual([os.path.basename(t.filepath) for t in tasks], ['同名 [120p].mp4', '同名 [120p] (2).mp4'])
+                    self.assertEqual([os.path.basename(t.filepath) for t in tasks], ['同名 [120p].mp4', '同名 [120p]_1.mp4'])
+
+    def test_filename_templates_and_numbering(self):
+        title, author = '长' * 90, '作' * 35
+        for template, stem in [('title_uploader', title[:80] + '_' + author[:30]),
+                               ('uploader_title_underscore', author[:30] + '_' + title[:80])]:
+            with self.subTest(template=template):
+                self.settings.filename_template = template
+                for suffix in ('', '_1'):
+                    (self.dest / (stem + suffix + '.mp4')).write_bytes(b'keep')
+                task = self.task(1, title)
+                task.video.info['uploader'] = author
+                self.manager._download(task)
+                self.assertEqual(task.status, core.DONE, task.error_raw)
+                self.assertEqual(os.path.basename(task.filepath), stem + '_2.mp4')
+                self.assertEqual((self.dest / (stem + '_1.mp4')).read_bytes(), b'keep')
+
+        self.settings.auto_rename = False
+        self.settings.filename_template = 'uploader_title'
+        (self.dest / '作者 - 同名.mp4').write_bytes(b'keep')
+        task = self.task(2)
+        task.video.info['uploader'] = '作者'
+        self.manager._download(task)
+        self.assertEqual(os.path.basename(task.filepath), '作者 - 同名 (2).mp4')
+
+    def test_gallery_rename_and_resume(self):
+        self.settings.filename_template = 'title_uploader'
+        self.data['/photo.jpg'] = b'GIF89a' + bytes(32)
+        old = self.dest / '同名_未知作者.gif'
+        old.write_bytes(b'keep')
+        task = self.task(1)
+        task.video.info['vd_gallery'] = [{'url': task.video.url.replace('1.mp4', 'photo.jpg')}]
+        task.option = core.gallery_options(task.video.info)[0]
+        self.manager._download(task)
+        self.assertEqual(task.status, core.DONE, task.error_raw)
+        self.assertEqual(os.path.basename(task.filepath), '同名_未知作者_1.gif')
+        self.assertEqual(old.read_bytes(), b'keep')
+        hits = self.srv.count
+        resumed = self.task(1)
+        resumed.video.info, resumed.option = task.video.info, task.option
+        resumed.files.restore(task.files.dump())
+        self.manager._download(resumed)
+        self.assertEqual(resumed.filepath, task.filepath)
+        self.assertEqual(self.srv.count, hits)
 
     def test_generic_same_filename(self):
         """网页直链可能把同名文件都解析成 id=same。卡片、队列、历史都不能串。"""
@@ -1881,8 +1928,8 @@ class SameNameTest(unittest.TestCase):
                 self.assertEqual(task.status, core.DONE, task.error_raw)
                 if restart:
                     self.assertEqual(self.srv.count, hits)
-                video = self.dest / (base + ' (2)' + core.BURNED_MARK + '.mp4')
-                cover = self.dest / (base + ' (2).jpg')
+                video = self.dest / (base + '_1' + core.BURNED_MARK + '.mp4')
+                cover = self.dest / (base + '_1.jpg')
                 self.assertEqual(Path(task.filepath), video)
                 self.assertEqual(Path(task.burned_path), video)
                 self.assertEqual({Path(o['path']) for o in task.outputs}, {video, cover})
@@ -1949,7 +1996,7 @@ class SameNameTest(unittest.TestCase):
         host = types.SimpleNamespace(_task_path=lambda t: t.filepath, _cloud_refresh_task=lambda *_: None,
                                      _cloud_add=lambda paths, *_: sent.update((Path(p), Path(p).read_bytes()) for p, _ in paths))
         CloudMixin.cloud_upload_task(host, task)
-        self.assertEqual(sent, {self.dest / ('同名 [120p] (2)' + ext): self.data['/1' + src]
+        self.assertEqual(sent, {self.dest / ('同名 [120p]_1' + ext): self.data['/1' + src]
                                 for ext, src in [('.mp4', '.mp4'), ('.jpg', '.jpg'), ('.zh.srt', '.srt')]})
 
 

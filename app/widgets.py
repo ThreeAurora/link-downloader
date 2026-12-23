@@ -7,7 +7,7 @@ import threading
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 
-from PySide6.QtCore import QObject, QRectF, Qt, Signal
+from PySide6.QtCore import QBuffer, QIODevice, QObject, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
@@ -307,31 +307,36 @@ def safe_filename(name, limit=80):
     return (name[:limit].rstrip() or 'cover')
 
 
-def save_cover_bytes(data, out_dir, title):
+def save_cover_bytes(data, out_dir, title, auto_rename=True):
     """把封面原图保存为 JPG（本来就是 JPG 时原样写入，不二次压缩），返回保存路径。"""
     os.makedirs(out_dir, exist_ok=True)
     base = os.path.join(out_dir, f'{safe_filename(title)} [封面]')
-    path, n = base + '.jpg', 1
-    while os.path.exists(path):
-        n += 1
-        path = f'{base} ({n}).jpg'
-    if data[:3] == b'\xff\xd8\xff':
-        with open(path, 'wb') as f:
-            f.write(data)
-    else:
+    from .task_files import name_suffixes
+    if data[:3] != b'\xff\xd8\xff':
         img = QImage.fromData(data)
-        if img.isNull() or not img.convertToFormat(QImage.Format_RGB32).save(path, 'JPG', 95):
+        buf = QBuffer()
+        buf.open(QIODevice.WriteOnly)
+        if img.isNull() or not img.convertToFormat(QImage.Format_RGB32).save(buf, 'JPG', 95):
             raise OSError('封面图片转换失败')
-    return path
+        data = bytes(buf.data())
+    for suffix in name_suffixes(auto_rename):
+        path = base + suffix + '.jpg'
+        try:
+            with open(path, 'xb') as f:
+                f.write(data)
+            return path
+        except FileExistsError:
+            continue
 
 
 class CoverDialog(QDialog):
     """封面大图预览，可保存或复制。"""
 
-    def __init__(self, data, title, out_dir, parent=None):
+    def __init__(self, data, title, out_dir, parent=None, *, auto_rename=True):
         super().__init__(parent)
         self.setWindowTitle('封面预览')
         self.data, self.title, self.out_dir = data, title, out_dir
+        self.auto_rename = auto_rename
         self.saved_path = None
         img = QImage.fromData(data)
         self.img = img
@@ -372,5 +377,5 @@ class CoverDialog(QDialog):
         self.sender().setText('已复制')
 
     def _save(self):
-        self.saved_path = save_cover_bytes(self.data, self.out_dir, self.title)
+        self.saved_path = save_cover_bytes(self.data, self.out_dir, self.title, self.auto_rename)
         self.accept()

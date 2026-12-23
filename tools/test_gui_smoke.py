@@ -1211,7 +1211,7 @@ class CardTest(kit.Smoke):
         self.assertCountEqual([t.option.convert for t in WIN.manager.tasks], ['m4a', 'mp3'])
 
     def test_download_from_card(self):
-        """从卡片上点「下载」：下载页有了任务，卡片下面有了进度条；再点不重复加；下好了再点先问一声"""
+        """从卡片上点「下载」：下载页有了任务，卡片下面有了进度条；再点不重复加；完成后按开关决定是否再问"""
         row, gal = kit.parse('video', 'gallery')
         for r in (row, gal):
             self.assertTrue(WIN._download_row(token_of(r)))
@@ -1233,6 +1233,13 @@ class CardTest(kit.Smoke):
         self.assertTrue(row.badge.isVisible(), '卡片上要有「已下载」')
         for t in done:
             WIN._remove_task(t)
+        self.assertTrue(WIN.settings.auto_rename)
+        for quiet in (True, False):
+            self.assertTrue(WIN._download_row(token_of(row), quiet=quiet))
+            task, = WIN.manager.tasks
+            task.status = core.CANCELED
+            WIN._remove_task(task)
+        WIN.settings.auto_rename = False
         for answer, n in (('取消', 0), ('打开已有文件', 0), ('重新下载', 1)):
             kit.step(lambda: WIN._download_row(token_of(row)),
                      (ui.Dialog, lambda d: next(b for b in kit.buttons(d) if b.text() == answer).click()))
