@@ -1,7 +1,9 @@
 // ==UserScript==
 // @name         X 帖子发送到链接解析下载器
 // @namespace    https://github.com/ThreeAurora/link-downloader
-// @version      1.0.0
+// @version      1.0.1
+// @updateURL    https://raw.githubusercontent.com/ThreeAurora/link-downloader/main/userscripts/x-to-link-downloader.user.js
+// @downloadURL  https://raw.githubusercontent.com/ThreeAurora/link-downloader/main/userscripts/x-to-link-downloader.user.js
 // @description  Alt + 左键点击 X 帖子，将链接加入本机链接解析下载器的解析列表，下载由你手动选择。
 // @match        https://x.com/*
 // @match        https://www.x.com/*
@@ -19,7 +21,7 @@
 (() => {
     'use strict';
 
-    const articleSelector = 'article[data-testid="tweet"], article[role="article"], [data-testid="tweet"]';
+    const articleSelector = 'article, [data-testid="tweet"]';
     const pending = new Set();
     let toast;
     let hideTimer;
@@ -55,10 +57,23 @@
         return match ? 'https://x.com/' + match[1] + '/status/' + match[2] : null;
     }
 
-    function findPost(target) {
-        const link = target.closest('a[href]');
-        const direct = postUrl(link?.href);
+    function articleAt(target, y) {
         const article = target.closest(articleSelector);
+        if (article) return article;
+        // 竖图两边的空白可能属于外层列表行，按点击高度找同一行里的帖子。
+        if (target.closest('aside, nav, header, [data-testid="sidebarColumn"], [role="dialog"], button, [role="button"]')) return null;
+        const cell = target.closest('[data-testid="cellInnerDiv"]');
+        const area = cell || target.closest('[data-testid="primaryColumn"]');
+        if (!area) return null;
+        for (const post of area.querySelectorAll(articleSelector)) {
+            const rect = post.getBoundingClientRect();
+            if (rect.width && rect.top <= y && y < rect.bottom) return post;
+        }
+        return null;
+    }
+
+    function findPost(target, article) {
+        const direct = postUrl(target.closest('a[href]')?.href);
         if (!article) {
             if (direct) return direct;
             if (target.closest('[role="dialog"]') && target.closest('img, video, [data-testid="videoPlayer"]')) {
@@ -66,26 +81,33 @@
             }
             return null;
         }
-        // 从点击处向外查找，引用帖优先使用自己的时间链接。
-        let scope = target;
-        while (scope) {
-            if (scope === article || scope.matches('[role="link"]')) {
-                for (const time of scope.querySelectorAll('time')) {
-                    const anchor = time.closest('a[href]');
-                    if (anchor?.closest(articleSelector) !== article) continue;
-                    const url = postUrl(anchor.href);
-                    if (url) return url;
-                }
+        // 点中引用帖时先找它的时间链接。点击外层留白时跳过引用帖。
+        const quote = target.closest('div[role="link"]');
+        const scopes = quote && article.contains(quote) ? [quote, article] : [article];
+        for (const scope of scopes) {
+            for (const time of scope.querySelectorAll('time')) {
+                const anchor = time.closest('a[href]');
+                if (anchor?.closest(articleSelector) !== article) continue;
+                const nested = time.closest('div[role="link"]');
+                if (nested && nested !== scope && scope.contains(nested)) continue;
+                const url = postUrl(anchor.href);
+                if (url) return url;
             }
-            if (scope === article) break;
-            scope = scope.parentElement;
         }
         if (direct) return direct;
         for (const anchor of article.querySelectorAll('a[href*="/status/"]')) {
             if (anchor.closest(articleSelector) !== article) continue;
+            const nested = anchor.closest('div[role="link"]');
+            if (nested && article.contains(nested) && !nested.contains(target)) continue;
             if (!/\/(?:photo|video|analytics)(?:\/|$)/.test(anchor.pathname)) continue;
             const url = postUrl(anchor.href);
             if (url) return url;
+        }
+        // 详情主帖的发布时间有时是纯文本。此时用地址栏，避免把其他回复当作主帖。
+        const current = postUrl(location.href);
+        const column = article.closest('[data-testid="primaryColumn"]') || article.closest('main');
+        if (current && column && (article.matches('[tabindex="-1"]') || column.querySelector(articleSelector) === article)) {
+            return current;
         }
         return null;
     }
@@ -128,8 +150,9 @@
         if (!event.isTrusted || !event.altKey || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return;
         const target = event.target;
         if (!(target instanceof Element) || target.closest('input, textarea, [contenteditable="true"]')) return;
-        const url = findPost(target);
-        if (!url && !target.closest(articleSelector)) return;
+        const article = articleAt(target, event.clientY);
+        const url = findPost(target, article);
+        if (!url && !article) return;
         event.preventDefault();
         event.stopImmediatePropagation();
         if (url) send(url);
