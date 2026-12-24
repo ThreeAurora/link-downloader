@@ -302,8 +302,11 @@ class DownloadManager:
         if task.option.convert == 'm4a':
             # 下载器只负责临时视频，取音轨后才有能保存、分享或备份的文件。
             return opts
-        embed = s.embed_cover and bool(task.video.info.get('thumbnail')) and task.option.kind != 'image' \
-            and _final_ext(task) in _EMBED_EXTS
+        # X 动图的 MP4 原样保存，避免写入封面或让 yt-dlp 重新封装。
+        if task.video.info.get('vd_gif'):
+            opts['fixup'] = 'never'
+        embed = (s.embed_cover and task.video.info.get('thumbnail') and task.option.kind != 'image'
+                 and not task.video.info.get('vd_gif') and _final_ext(task) in _EMBED_EXTS)
         pps = []
         if task.live and not task.option.convert:
             pps.append({'key': 'FFmpegVideoRemuxer', 'preferedformat': 'mp4'})
@@ -357,14 +360,15 @@ class DownloadManager:
     def _complete_local(self, task, logger):
         from .. import extractors
         if task.recovery['step'] == 'fix':
-            if task.video.info.get('extractor_key') == 'Twitter' and task.filepath.lower().endswith('.mp4'):
+            if (task.video.info.get('extractor_key') == 'Twitter' and not task.video.info.get('vd_gif')
+                    and task.filepath.lower().endswith('.mp4')):
                 task.files.check(task.filepath)
                 if extractors.fix_mp4_ctts(task.filepath):
                     task.files.finished(task.filepath, changed=True)
                     self.log('info', f'[任务{task.id}] 已修正 X 视频文件里的一处格式错误（不改的话安卓手机的相册放不了）')
             self._checkpoint(task, 'gif')
         if task.recovery['step'] == 'gif':
-            if task.option.convert == 'gif':
+            if task.option.convert in ('gif', 'gif+mp4'):
                 if os.path.lexists(os.path.splitext(task.filepath)[0] + '.gif'):
                     raise OSError('临时 GIF 文件已占用，已保留原视频，请检查所在文件夹')
                 self._make_gif(task)
@@ -1085,7 +1089,7 @@ class DownloadManager:
         return self._publish_audio(temp, task._expected_name, task.files.margins)
 
     def _make_gif(self, task):
-        """X 的动图：把下载下来的 MP4 转成 GIF，转好后删掉 MP4（想要 MP4 的可以选「MP4 视频」）"""
+        """X 动图只下载一次。双格式时把源 MP4 与 GIF 一起移出，重名时共用编号。"""
         from .. import gif
         src = task.filepath
         out = os.path.splitext(src)[0] + '.gif'
@@ -1106,12 +1110,16 @@ class DownloadManager:
         self.log('info', f'[任务{task.id}] 已转成 GIF：{w}×{h}，{core.fmt_size(size)}，用时 {time.monotonic() - t0:.1f} 秒')
         task.filepath = out
         task.files.finished(out, changed=True)
+        task.stage = ''
+        if task.option.convert == 'gif+mp4':
+            task.files.check(src)
+            task.attachments[src] = 'video'
+            return
         try:
             task.files.check(src)
             os.remove(src)
         except OSError as e:
             self.log('warning', f'[任务{task.id}] 没删掉转换前的 MP4：{e}')
-        task.stage = ''
 
     def _burn_danmaku(self, task, base, s):
         """生成「弹幕版」：弹幕画进视频并升到 60/120 帧，VLC 等任何播放器里都和网页版一样顺滑。"""

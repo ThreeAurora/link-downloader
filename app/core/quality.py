@@ -11,7 +11,7 @@ class QualityOption:
     res: int = 0           # 短边像素，用于排序和「全部设为」
     size: int = 0          # 预估字节数
     streams: list = field(default_factory=list)   # [(format_id, 预估大小)]
-    convert: str = ''      # 下载后转换成：mp3 / flac / m4a（音频）、gif（X 的动图）
+    convert: str = ''      # 下载后转换成：mp3 / flac / m4a（音频）、gif / gif+mp4（X 的动图）
     limit: int = 0         # 存成 GIF 时压到多少字节以内，0 = 不压
     variant: str = ''      # 网站明确标注的 source / preview，不改真实分辨率和格式编号
 
@@ -250,19 +250,26 @@ def gallery_options(info, codec_pref='compat', merge_audio=None, hdr=True):
 GIF_LIMIT = 1_000_000      # QQ、微信里太大的 GIF 别人看到的只是静图：默认压到 1 MB 以内
 
 
-def gif_options(info):
+def gif_options(info, *, default=None):
     """X 的动图：X 在上传时就把 GIF 转成了 MP4（原来的 GIF 没有留），下载后再转回 GIF，想要 MP4 的也能直接存"""
     f = (info.get('formats') or [info])[0]
     fid, size, res = f.get('format_id') or 'best', _size(f, info.get('duration')), short_side(f)
     dim = f'{f["width"]}×{f["height"]}' if f.get('width') and f.get('height') else ''
     streams = [(fid, size)]
-    return [
-        QualityOption(label='GIF 动图 · 压到 1 MB 以内（QQ、微信里能动）', tag='GIF', format=fid, kind='image', res=res,
-                      streams=streams, convert='gif', limit=GIF_LIMIT),
-        QualityOption(label=' · '.join(x for x in ('GIF 动图', '原尺寸', dim) if x) + '（更清楚，文件大一些）', tag='GIF原尺寸',
-                      format=fid, kind='image', res=res, streams=streams, convert='gif'),
-        QualityOption(label=' · '.join(x for x in ('MP4 视频', dim, fmt_size(size) if size else '大小未知') if x), tag='动图',
-                      format=fid, kind='video', res=res, size=size, streams=streams)]
+    options = {
+        'small': QualityOption(label='GIF 动图 · 压到 1 MB 以内（QQ、微信里能动）', tag='GIF', format=fid, kind='image',
+                               res=res, streams=streams, convert='gif', limit=GIF_LIMIT),
+        'gif': QualityOption(label=' · '.join(x for x in ('GIF 动图', '原尺寸', dim) if x) + '（更清楚，文件大一些）',
+                             tag='GIF原尺寸', format=fid, kind='image', res=res, streams=streams, convert='gif'),
+        'mp4': QualityOption(label=' · '.join(x for x in ('MP4 视频', dim, fmt_size(size) if size else '大小未知') if x),
+                             tag='动图', format=fid, kind='video', res=res, size=size, streams=streams),
+    }
+    if default is None:  # 手机端沿用原有三种格式
+        return list(options.values())
+    options['both'] = QualityOption(label='原尺寸 GIF + 原始 MP4' + (f' · {dim}' if dim else ''), tag='GIF+MP4',
+                                    format=fid, kind='image', res=res, streams=streams, convert='gif+mp4')
+    preferred = options.pop(default)
+    return [preferred, *options.values()]
 
 
 def build_options(info, codec_pref='compat', merge_audio=None, hdr=True):

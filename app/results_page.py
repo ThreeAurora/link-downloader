@@ -467,6 +467,22 @@ class ResultsPage:
 
         self._submit_text(text, submitted)
 
+    def _submit_x_post(self, url):
+        """Alt 发送保留原结果和输入草稿。已手动解析的帖子也可以用 Alt 补下。"""
+        if self.fresh:
+            self._back_to_results()
+        auto = self.settings.x_auto_download
+        added = self._submit_urls([url], auto_download=auto)
+        if added or not auto:
+            return added
+        for row in self.rows.values():
+            if row.url != url or row.auto_download or row.state not in ('parsing', 'ok'):
+                continue
+            if row.state == 'parsing' or self._download_row(row.token, quiet=True):
+                row.auto_download = True
+                added += 1
+        return added
+
     def _submit_urls(self, urls, force=False, auto_download=False, from_collection=False, playlets=None):
         if self.fresh and urls:
             # 点过「解析新链接」：这是新的一批，清掉之前的解析结果（正在进行的下载不受影响）
@@ -557,8 +573,10 @@ class ResultsPage:
             return
         if row.state == 'ok':
             # 同一链接解析出多个视频（如带多个视频的推文）：追加新行
+            auto_download = row.auto_download
             token = self._new_row(row.url, after_token=token)
             row = self.rows[token]
+            row.auto_download = auto_download
         if row.playlet:
             if not collection.apply_playlet(video.info, row.playlet):
                 msg = '作品编号和所选短剧不符，请重新打开短剧选集'
@@ -566,6 +584,10 @@ class ResultsPage:
                 return
             video.title = video.info['title']
         row.state, row.video = 'ok', video
+        # 快速返回的结果和同帖的第二项可能早于分批绘制，先建好选择框再入队。
+        if row.auto_download and row.pending_render and row.card is not None:
+            row.pending_render = False
+            row.card.setMinimumHeight(0)
         self._render_result(row)
         self._update_res_label()
         self._bili_recheck_soon()           # 能解析说明网络通了：左下角还显示「连不上 B站」的话马上重查
@@ -575,7 +597,6 @@ class ResultsPage:
         if row.cover_url:
             self.thumbs.request(row.cover_url, video.info.get('webpage_url') or row.url)
         if row.auto_download:
-            row.auto_download = False
             self._download_row(token, quiet=True)
 
     def _on_parse_failed(self, token, why, raw):
@@ -799,8 +820,10 @@ class ResultsPage:
         act = QHBoxLayout()
         act.setSpacing(4)
         combo = Combo()
+        if v.info.get('vd_gif'):
+            v.options = core.gif_options(v.info, default=self.settings.gif_mode)
         shown = v.options
-        if self.settings.preset in AUDIO_PRESETS:      # 「全部仅音频」：列表里只放音频
+        if self.settings.preset in AUDIO_PRESETS and not v.info.get('vd_gif'):      # 「全部仅音频」：列表里只放音频
             shown = [o for o in v.options if o.kind == 'audio' or o.selection == row.picked]
             if not shown and any(o.kind == 'video' for o in v.options):
                 combo.addItem('没有可用的音轨，请切换清晰度预设')
@@ -1108,7 +1131,7 @@ class ResultsPage:
         opts = [combo.itemData(i) for i in range(combo.count())]
         opts = [o for o in opts if o is not None]
         idx = 0
-        if opts and opts[0].convert == 'gif':         # X 的动图：默认就是存成 GIF，和清晰度预设无关
+        if any(o.convert == 'gif' for o in opts):     # X 动图的默认项排在第一位，独立于清晰度预设
             pass
         elif preset == 'mp3':
             idx = next((i for i, o in enumerate(opts) if o.convert == 'mp3'), 0)

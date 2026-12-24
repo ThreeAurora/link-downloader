@@ -1210,6 +1210,37 @@ class CardTest(kit.Smoke):
             self.assertTrue(WIN._download_row(token_of(row)))
         self.assertCountEqual([t.option.convert for t in WIN.manager.tasks], ['m4a', 'mp3'])
 
+    def test_x_alt_download(self):
+        self.assertTrue(WIN.settings.x_auto_download)
+        self.assertEqual(WIN.settings.gif_mode, 'both')
+        url = 'https://x.com/demo/status/12345'
+        gif = dict(kit.VIDEO, id='gif', extractor_key='Twitter', vd_gif=True,
+                   formats=[dict(kit.VIDEO['formats'][0], acodec='none')])
+        gallery = dict(kit.INFOS['gallery'], formats=[{'format_id': 'gallery', 'url': kit.PICTURES[0]['url']}])
+        with mock.patch.dict(kit.INFOS, {'12345': {'_type': 'playlist', 'entries': [gif, gallery]}}):
+            self.assertEqual(WIN._submit_x_post(url), 1)
+            kit.parsed()
+            self.assertCountEqual([t.option.kind for t in WIN.manager.tasks], ['image', 'gallery'])
+            self.assertEqual(WIN._submit_x_post(url), 0)
+            self.assertEqual(len(WIN.manager.tasks), 2)
+            row = next(r for r in WIN.rows.values() if r.video.info.get('vd_gif'))
+            self.assertEqual(row.combo.currentData().convert, 'gif+mp4')
+            for mode, convert, limit in [('mp4', '', 0), ('gif', 'gif', 0), ('small', 'gif', 1_000_000)]:
+                WIN.settings.gif_mode = mode
+                WIN.setting_changed('gif_mode')
+                choice = row.combo.currentData()
+                self.assertEqual((choice.convert, choice.limit), (convert, limit))
+            self.assertEqual(len(WIN.manager.tasks), 2)
+        with mock.patch.dict(kit.INFOS, {'67890': kit.VIDEO}):
+            WIN.settings.x_auto_download = False
+            url = 'https://x.com/demo/status/67890'
+            self.assertEqual(WIN._submit_x_post(url), 1)
+            kit.parsed()
+            self.assertEqual(len(WIN.manager.tasks), 2)
+            WIN.settings.x_auto_download = True
+            self.assertEqual(WIN._submit_x_post(url), 1)
+            self.assertEqual(len(WIN.manager.tasks), 3)
+
     def test_download_from_card(self):
         """从卡片上点「下载」：下载页有了任务，卡片下面有了进度条；再点不重复加；完成后按开关决定是否再问"""
         row, gal = kit.parse('video', 'gallery')
@@ -1647,8 +1678,11 @@ def no(*a, **k): raise OSError('测试里不许连网')
 socket.socket.connect = socket.socket.connect_ex = socket.getaddrinfo = no
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
-from app import pan
+from functools import partial
+from app import pan, x_posts
 pan.Engine.start = lambda self, _dir: None
+# 隔离启动测试使用系统分配的端口，和用户正在运行的下载器互不干扰。
+x_posts.start = partial(x_posts.start, address=('127.0.0.1', 0))
 real = QApplication.exec
 def wait_and_quit(*_a):
     win, = [w for w in QApplication.topLevelWidgets() if type(w).__name__ == 'MainWindow' and w.isVisible()]

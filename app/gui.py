@@ -1028,6 +1028,10 @@ class MainWindow(CloudMixin, PanMixin, TgMixin, SniffMixin, UpdateMixin, BiliMix
                 if row.state == 'ok':
                     row.video.options = core.build_options(row.video.info, s.codec_preference, hdr=s.show_hdr)
                     self._render_result(row)
+        elif key == 'gif_mode':
+            for row in self.rows.values():
+                if row.state == 'ok' and row.video.info.get('vd_gif'):
+                    self._render_result(row)
         elif key == 'sub_langs':
             for row in self.rows.values():
                 if row.state == 'ok':

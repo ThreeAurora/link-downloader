@@ -52,7 +52,7 @@ class ResultRow:
         self.pending_render = True   # 卡片内容还在排队等着画（一次加入很多链接时分批画）
         self.picked = None           # 用户在下拉框里手动选的清晰度（格式）：卡片重画后选回去
         self.pick = None             # 图文帖：只下其中几张（第几张的元组）；None = 全部
-        self.auto_download = False   # 从选集加入：解析完自动下载
+        self.auto_download = False   # 同一链接可能返回多个媒体，每个解析结果都要处理
         self.from_collection = False
         self.playlet = None          # 短剧选集时取得的作品编号和分集标题
         self.collection = None       # 列表卡片（state='list'：B站 主页 / 收藏夹 / 播放列表）：选集窗口的内容

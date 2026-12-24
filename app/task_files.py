@@ -353,6 +353,8 @@ class TaskFiles:
             parts[p] = (dest, leaf[len(stem):], self._files[p])
         if task.filepath not in parts:
             raise OSError('没有找到本次下载的成品')
+        if task.option.convert == 'gif+mp4' and original not in parts:
+            raise OSError('没有找到本次下载的原始 MP4，请重新下载')
         requested = self._dirs[folder][0]
         if os.path.splitext(self._work_name(requested))[0] == stem:
             stem = os.path.splitext(os.path.basename(requested))[0]

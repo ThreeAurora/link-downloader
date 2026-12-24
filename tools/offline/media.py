@@ -1186,6 +1186,53 @@ class SameNameTest(unittest.TestCase):
             self.assertEqual(task_store.save(tasks), len(tasks))
             return task_store.load()
 
+    def test_x_gif_pair(self):
+        from pathlib import Path
+        from unittest.mock import patch
+        from app import task_files
+        self.settings.filename_template = 'title'
+        self.settings.connections = 1  # 只开一条连接，按请求次数核对重试没有重新下载
+        src = self.root / 'motion.mp4'
+        subprocess.run([PROGRAMS['ffmpeg'], '-v', 'error', '-f', 'lavfi', '-i',
+                        'testsrc2=size=320x240:rate=30:duration=1', '-c:v', 'libx264', src], check=True)
+        self.data['/1.mp4'] = src.read_bytes()
+        neighbor = self.dest / '同名.mp4'
+        neighbor.write_bytes(b'keep')
+        task = self.task(1)
+        info = task.video.info
+        info.update(extractor_key='Twitter', vd_gif=True, thumbnail='https://example.invalid/cover.jpg')
+        info['formats'][0]['acodec'] = 'none'
+        task.option = core.gif_options(info, default=self.settings.gif_mode)[0]
+        self.assertEqual((task.option.convert, task.option.limit), ('gif+mp4', 0))
+        move = task_files._move_new
+
+        def fail_mp4(source, dest):
+            if Path(dest).parent == self.dest and dest.endswith('.mp4'):
+                raise OSError('临时占用')
+            move(source, dest)
+
+        with patch('app.task_files._move_new', side_effect=fail_mp4):
+            self.manager._download(task)
+        self.assertEqual(task.status, core.FAILED, task.error_raw)
+        self.assertIn('临时占用', task.error_raw)
+        self.assertFalse(list(self.dest.glob('*.gif')))
+        self.assertEqual(self.srv.count, 1)
+        task, = self.restart(task)
+        self.manager._download(task)
+        self.assertEqual(task.status, core.DONE, task.error_raw)
+        self.assertEqual(self.srv.count, 1)
+        self.assertEqual(neighbor.read_bytes(), b'keep')
+        gif = self.dest / '同名_1.gif'
+        mp4 = gif.with_suffix('.mp4')
+        self.assertEqual(mp4.read_bytes(), src.read_bytes())
+        self.assertEqual({Path(o['path']) for o in task.outputs}, {gif, mp4})
+        probe = Path(PROGRAMS['ffmpeg']).with_name(exe_name('ffprobe'))
+        meta = subprocess.check_output([probe, '-v', 'error', '-count_frames', '-show_entries',
+                                        'stream=width,height,nb_read_frames', '-of', 'json', gif])
+        stream, = json.loads(meta)['streams']
+        self.assertEqual((stream['width'], stream['height'], int(stream['nb_read_frames'])), (320, 240, 30))
+        self.assertFalse(list(self.dest.glob('.vd-*')))
+
     def test_failed_steps(self):
         from pathlib import Path
         from unittest.mock import patch

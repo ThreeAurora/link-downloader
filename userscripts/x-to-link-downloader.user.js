@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         X 帖子发送到链接解析下载器
 // @namespace    https://github.com/ThreeAurora/link-downloader
-// @version      1.0.2
+// @version      1.0.3
 // @updateURL    https://raw.githubusercontent.com/ThreeAurora/link-downloader/main/userscripts/x-to-link-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/ThreeAurora/link-downloader/main/userscripts/x-to-link-downloader.user.js
-// @description  Alt + 左键点击 X 帖子，将链接加入本机链接解析下载器的解析列表，下载由你手动选择。
+// @description  Alt + 左键点击 X 帖子，将链接发送给本机链接解析下载器，自动下载由电脑版设置控制。
 // @match        https://x.com/*
 // @match        https://www.x.com/*
 // @match        https://mobile.x.com/*

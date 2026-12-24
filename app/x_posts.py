@@ -3,7 +3,12 @@ import logging
 import re
 import threading
 from concurrent.futures import Future, TimeoutError
+from http.client import HTTPMessage
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from typing import BinaryIO, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .gui import MainWindow
 
 
 ADDRESS = ('127.0.0.1', 48537)
@@ -11,7 +16,18 @@ _POST = re.compile(rb'https://x\.com/(?:[A-Za-z0-9_]{1,15}|i/web)/status/[1-9][0
 log = logging.getLogger('app')
 
 
+class _Server(HTTPServer):
+    allow_reuse_address = False
+    window: 'MainWindow'
+
+
 class _Handler(BaseHTTPRequestHandler):
+    # 请求字段由 BaseHTTPRequestHandler 在分派 do_POST 前填入。
+    server: _Server
+    path: str
+    headers: HTTPMessage
+    rfile: BinaryIO
+    wfile: BinaryIO
     timeout = 3
 
     def log_message(self, *args):
@@ -47,7 +63,7 @@ class _Handler(BaseHTTPRequestHandler):
                 if getattr(window, '_shutting_down', False):
                     result.set_result(None)
                     return
-                added, _ = window._submit_detected(data.decode('ascii'), [], [], '', preserve=True)
+                added = window._submit_x_post(data.decode('ascii'))
                 result.set_result(b'added' if added else b'duplicate')
             except Exception as exc:
                 result.set_exception(exc)
@@ -64,10 +80,6 @@ class _Handler(BaseHTTPRequestHandler):
         if status is None:
             return self.reply(503)
         self.reply(200, status)
-
-
-class _Server(HTTPServer):
-    allow_reuse_address = False
 
 
 def start(window, address=ADDRESS):

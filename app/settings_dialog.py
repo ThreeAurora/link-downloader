@@ -17,7 +17,7 @@ from .ui_kit import label as _label
 from . import APP_NAME, APP_VERSION, avatar, bilibili, core_update, hotkey, pan, theme, ui
 from .config import (
     BROWSERS, CODEC_PREFERENCES, COOKIE_MODES, DANMAKU_AREAS, DATA, FILENAME_TEMPLATES, PENDING, ROOT, SUB_LANG_MODES,
-    SUBFOLDER_MODES, has_legacy_data, import_legacy,
+    GIF_MODES, SUBFOLDER_MODES, has_legacy_data, import_legacy,
 )
 from .ui import Combo, HLine, IconButton, NavItem, Segmented, Toggle
 
@@ -438,6 +438,10 @@ class SettingsPanel(ui.Overlay):
                   self._combo('filename_template', [(k, v[0]) for k, v in FILENAME_TEMPLATES.items()]))
         self._row(lay, '重名时自动重命名', '视频、音频和图文重名时依次加 _1、_2。再次下载时直接另存，关闭后沿用原处理方式。',
                   self._toggle('auto_rename'))
+        self._row(lay, 'Alt 点击 X 帖子后自动下载', '油猴脚本发来的帖子解析成功后直接下载。关闭后只加入解析列表。',
+                  self._toggle('x_auto_download'))
+        self._row(lay, 'X 动图默认格式', 'X 提供 MP4。原尺寸 GIF 保留画面尺寸和帧数，文件大小不限。',
+                  self._combo('gif_mode', GIF_MODES.items()))
         self._section(lay, '速度')
         self._row(lay, '同时下载的任务数', '多个视频同时下载；网速一般时 2～3 个最合适', self._spin('max_concurrent', 1, 10))
         self._row(lay, '每个文件的连接数', '直链格式（B站、抖音、YouTube、快手等大部分视频）一个文件同时用几条连接下载：'

@@ -1,7 +1,7 @@
 """把一小段没有声音的视频（X 的动图）转成 GIF（电脑版用 ffmpeg；手机版是 GifMaker.kt，规则一样）。
 
 用户在 X 上传 GIF 时，X 就把它转成了 MP4，原来的 GIF 没有留下，只能再转回来。
-QQ、微信里太大的 GIF 别人看到的只是一张静图，所以默认压到 1 MB 以内：
+选择压到 1 MB 以内时：
 先减颜色（256 → 128，几乎看不出来），再降帧率（最低 10 帧），最后才缩小尺寸，直到够小。
 """
 import json
@@ -22,8 +22,10 @@ _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
 def first_try(w, h, fps, duration, limit):
     """第一次用什么（颜色数, 帧率, 缩小到几分之几）：一看就会超很多的直接从小的开始，少试几次"""
+    if not limit:
+        return 256, fps, 1.0
     colors, fps, scale = 256, min(fps or 15.0, MAX_FPS), 1.0
-    over = w * h * fps * duration * 0.3 / limit if limit else 0         # 估计的大小是上限的几倍：一般每个像素 0.3 字节
+    over = w * h * fps * duration * 0.3 / limit         # 估计的大小是上限的几倍：一般每个像素 0.3 字节
     return shrink(colors, fps, scale, over / 2) if over > 4 else (colors, fps, scale)
 
 
@@ -89,7 +91,8 @@ def make(ffmpeg, src, dst, limit=LIMIT, should_stop=None, *, original=None):
             files.check(palette)
             files.check(result)
             run_ffmpeg([*base, '-i', 'pal.png', '-lavfi', (','.join(vf) if vf else 'null') +
-                        '[v];[v][1:v]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle', '-loop', '0', 'out.gif'],
+                        '[v];[v][1:v]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle',
+                        '-fps_mode', 'passthrough', '-loop', '0', 'out.gif'],
                        work, should_stop)
             files.check(result)
             size = os.path.getsize(result)

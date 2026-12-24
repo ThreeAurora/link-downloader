@@ -811,11 +811,14 @@ QMenu	菜单	粘贴剪贴板里的链接并解析 ¦ 从文本文件导入链接
 QMenu	菜单	逐个选择 每个视频默认最高画质，可在卡片里单独改 ¦ 全部最高画质 ¦ 全部 Np 没有时取更低一档 ¦ 全部 Np ¦ 全部 Np ¦ 全部 Np ¦ 全部仅音频 只列出音频：无损、杜比全景声、Opus、AAC…，默认选音质最好的 ¦ 全部转为 MPN 只列出音频，默认选转为 MPN
 SettingsPanel	下拉	不分文件夹（全部放在下载目录） ¦ 按平台（如 Download\B站\） ¦ 按平台 + 作者（如 Download\B站\UP主名\）
 SettingsPanel	下拉	兼容优先（H.N，任何播放器都能放） ¦ 体积优先（AVN/VPN/H.N，同画质文件更小） ¦ 画质优先（同一清晰度选码率最高的，文件最大） ¦ 指定 H.N ¦ 指定 H.N ¦ 指定 AVN ¦ 指定 VPN
+SettingsPanel	下拉	原尺寸 GIF + 原始 MPN ¦ 仅原尺寸 GIF ¦ 仅原始 MPN ¦ GIF 压到 N MB 以内
 SettingsPanel	下拉	标题 [清晰度] ¦ 标题 ¦ 标题 [视频ID] ¦ 作者 - 标题 ¦ 标题_作者 ¦ 作者_标题
 SettingsPanel	按钮	关闭（Esc） ¦ 常规 ¦ 字体 ¦ 下载 ¦ 字幕与弹幕 ¦ 通知 ¦ 网络与登录 ¦ 解析内核 ¦ 谷歌云盘 ¦ 新手帮助 ¦ 关于 ¦ 打开 ¦ 更改…
 SettingsPanel	文字	<路径>
+SettingsPanel	文字	Alt 点击 X 帖子后自动下载
+SettingsPanel	文字	X 动图默认格式
+SettingsPanel	文字	X 提供 MPN。原尺寸 GIF 保留画面尺寸和帧数，文件大小不限。
 SettingsPanel	文字	下载视频时另存一张与视频同名的 JPG（也可以在输入框下方的「封面」开关切换）
-SettingsPanel	文字	文件名最多 N 个字符（含扩展名），优先保留作者名。目录较深时自动缩短标题。
 SettingsPanel	文字	保存
 SettingsPanel	文字	保存位置
 SettingsPanel	文字	分片下载线程
@@ -831,10 +834,12 @@ SettingsPanel	文字	失败后自动重试
 SettingsPanel	文字	打开后，清晰度列表里会多出 HDR、杜比视界版本（任何电脑都能下载；在支持 HDR 的屏幕上看颜色更鲜艳，普通屏幕上可能…
 SettingsPanel	文字	把封面写进视频文件
 SettingsPanel	文字	抖音实况图
+SettingsPanel	文字	文件名最多 N 个字符（含扩展名），优先保留作者名。目录较深时自动缩短标题。
 SettingsPanel	文字	文件名格式
 SettingsPanel	文字	显示 HDR / 杜比视界版本
 SettingsPanel	文字	格式与封面
 SettingsPanel	文字	每个文件的连接数
+SettingsPanel	文字	油猴脚本发来的帖子解析成功后直接下载。关闭后只加入解析列表。
 SettingsPanel	文字	直链格式（B站、抖音、YouTube、快手等大部分视频）一个文件同时用几条连接下载：空闲的连接会分走别的连接剩下的部分、…
 SettingsPanel	文字	编码偏好
 SettingsPanel	文字	网盘、种子、Telegram 下载加起来的速度上限（视频不算在内）；N = 不限速

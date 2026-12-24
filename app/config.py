@@ -173,6 +173,13 @@ try:
 except OSError:
     pass
 
+GIF_MODES = {
+    'both': '原尺寸 GIF + 原始 MP4',
+    'gif': '仅原尺寸 GIF',
+    'mp4': '仅原始 MP4',
+    'small': 'GIF 压到 1 MB 以内',
+}
+
 FILENAME_TEMPLATES = {
     'title_quality': ('标题 [清晰度]', '%(title)s [{quality}].%(ext)s'),
     'title': ('标题', '%(title)s.%(ext)s'),
@@ -242,6 +249,8 @@ class Settings:
     connections: int = 8          # 直链格式每个文件同时用几条连接（多连接下载，1 = 不用）
     filename_template: str = 'title_quality'
     auto_rename: bool = True
+    x_auto_download: bool = True
+    gif_mode: str = 'both'
     codec_preference: str = 'compat'
     proxy: str = ''               # 空 = 跟随系统代理
     login_browser: str = ''       # 登录网站用哪个浏览器：空 = 自动（Edge 优先）/ Edge / Chrome / Brave（app/browser.py）
@@ -303,7 +312,7 @@ class Settings:
     def load(cls):
         data = read_json(CONFIG_PATH, dict)
         s = cls()
-        choices = dict(filename_template=FILENAME_TEMPLATES, codec_preference=CODEC_PREFERENCES,
+        choices = dict(filename_template=FILENAME_TEMPLATES, codec_preference=CODEC_PREFERENCES, gif_mode=GIF_MODES,
                        sub_langs=SUB_LANG_MODES, danmaku_area=DANMAKU_AREAS, subfolder=SUBFOLDER_MODES,
                        cookie_mode=COOKIE_MODES, core_channel=('stable', 'nightly'), theme=('system', 'light', 'dark'))
         broken = False
